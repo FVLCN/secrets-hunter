@@ -181,6 +181,14 @@ class BenchmarkCaseLoader:
                 case_path,
             ) or None
 
+            expected_providers = raw_entry.get("expected_providers", [])
+            if not isinstance(expected_providers, list) or not all(
+                isinstance(provider_id, str) for provider_id in expected_providers
+            ):
+                raise ValueError(
+                    f"{case_path}:{entry_id} expected_providers must be an array of strings"
+                )
+
             known_problem = raw_entry.get("known_problem", False)
             if not isinstance(known_problem, bool):
                 raise ValueError(
@@ -223,11 +231,15 @@ class BenchmarkCaseLoader:
             try:
                 entry = BenchmarkEntry(
                     id=entry_id,
+                    title=self._string(
+                        raw_entry.get("title"), "entry title", entry_location
+                    ),
                     file=file_path,
                     line=line_number,
                     value=value,
                     expected_disposition=expected_disposition,
                     expected_associated_name=expected_associated_name,
+                    expected_providers=tuple(expected_providers),
                     known_problem=known_problem,
                     confidence_min=raw_entry.get("confidence_min"),
                     confidence_max=raw_entry.get("confidence_max"),

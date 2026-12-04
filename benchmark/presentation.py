@@ -230,6 +230,7 @@ class BenchmarkPresentation:
         return {
             "case_id": observation.case.case_id,
             "entry_id": entry.id if entry is not None else None,
+            "title": entry.title if entry is not None else None,
             "known_problem": observation.known_problem,
             "file": observation.file_path,
             "line": observation.line,

@@ -9,7 +9,9 @@ STRIPE_PUBLIC_KEY=pk_test_8HRzncJce5Ichi8TF6ul
 
 [[entries]]
 id = "stripe-public-key"
+title = "Stripe publishable key"
 expected_associated_name = "STRIPE_PUBLIC_KEY"
+expected_providers = ["stripe"]
 file = ".env.example"
 line = 1
 confidence_min = 0
@@ -23,6 +25,7 @@ content = "sshkey: 'AAAAB3NzaC1yc2EAAAADAQABAAABgQC06hNy87+yjPv0VJt38XNEcvnKaJ7C
 
 [[entries]]
 id = "ssh-public-key"
+title = "SSH public key in Puppet configuration"
 expected_associated_name = "sshkey"
 file = "infra/puppet/hieradata/common.yaml"
 line = 1
@@ -37,7 +40,9 @@ content = "RECAPTCHA_SECRET_KEY = \"6LeIxAcTAAAAAGG-vFI1TnRWxMZNFuojJ4WifJWe\"\n
 
 [[entries]]
 id = "recaptcha-v2-test-secret-key"
+title = "Public test secret for reCAPTCHA v2"
 expected_associated_name = "RECAPTCHA_SECRET_KEY"
+expected_providers = ["google"]
 file = "services/auth-gateway/stages/captcha/tests.py"
 line = 1
 confidence_min = 5
@@ -51,10 +56,11 @@ content = "const POSTHOG_API_TOKEN: &str = \"phc_raG2H9V246hkNZk6K89DZGG98qQyPrK
 
 [[entries]]
 id = "posthog-public-token"
+title = "PostHog public project token"
 expected_associated_name = "POSTHOG_API_TOKEN"
+expected_providers = ["posthog"]
 file = "cli/build.rs"
 line = 1
-known_problem = true
 confidence_min = 5
 confidence_max = 10
 value = "phc_raG2H9V246hkNZk6K89DZGG98qQyPrKKlicifGlpOXA"

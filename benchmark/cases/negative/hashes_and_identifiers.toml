@@ -10,6 +10,7 @@ IMAGE_DIGEST = "f50d3c7ea95b4c826098ad1fe702c35d8b41a9ef6240dc7c35a82be916d0473c
 
 [[entries]]
 id = "commit-sha"
+title = "Git commit hash in build metadata"
 expected_associated_name = "BUILD_COMMIT_SHA"
 file = "src/release_metadata.py"
 confidence_min = 0
@@ -20,6 +21,7 @@ expected_disposition = "reject"
 
 [[entries]]
 id = "image-digest"
+title = "Container image digest in release metadata"
 expected_associated_name = "IMAGE_DIGEST"
 file = "src/release_metadata.py"
 confidence_min = 0
@@ -36,7 +38,9 @@ data: {"id":"a41b7d2e-5f08-4c93-9a61-3b0e7d2c8f15","object":"chat.completion.chu
 
 [[entries]]
 id = "openai-tool-call-id"
+title = "OpenAI tool call ID in a streaming response"
 expected_associated_name = "id"
+expected_providers = ["openai"]
 file = "src/ai/streaming/sse-logs/tool-call.sse"
 line = 1
 value = "call_W1qGRkYGP4ZmuFd3hDBAgAWU"
@@ -50,6 +54,7 @@ content = "KEY_FRAME = \"fda202b49c36b8fb505d117d9955e93bbcec3657b2e8fe47a2d68be
 
 [[entries]]
 id = "key-frame-hash"
+title = "Keyframe hash in simulation code"
 expected_associated_name = "KEY_FRAME"
 file = "tools/sim/key_frame_check.py"
 line = 1

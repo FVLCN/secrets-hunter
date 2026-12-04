@@ -23,6 +23,7 @@ content = "return cache.get(cache_key)\n"
 
 [[entries]]
 id = "cache-key-expression"
+title = "Cache key built from a user ID"
 expected_associated_name = ""
 file = "src/cache/key_builder.py"
 line = 1
@@ -31,6 +32,7 @@ expected_disposition = "no_finding"
 
 [[entries]]
 id = "authorization-header-reference"
+title = "Token read from the HTTP Authorization header"
 expected_associated_name = ""
 file = "src/http/auth_headers.py"
 line = 1
@@ -39,6 +41,7 @@ expected_disposition = "no_finding"
 
 [[entries]]
 id = "password-template-reference"
+title = "Password supplied by a template reference"
 expected_associated_name = ""
 file = "config/application.conf"
 line = 1
@@ -47,6 +50,7 @@ expected_disposition = "no_finding"
 
 [[entries]]
 id = "environment-variable-reference"
+title = "Secret read from an environment variable"
 expected_associated_name = ""
 file = "src/config/settings.py"
 line = 1
@@ -55,6 +59,7 @@ expected_disposition = "no_finding"
 
 [[entries]]
 id = "cache-return-expression"
+title = "Cache lookup using an existing key"
 expected_associated_name = ""
 file = "src/cache/cache_repository.py"
 line = 1
@@ -67,6 +72,7 @@ content = "descriptionKey: 'Keyboard_Shortcuts_Move_To_Beginning_Of_Message',\n"
 
 [[entries]]
 id = "keyboard-shortcut-description-key"
+title = "Translation key for a keyboard shortcut"
 expected_associated_name = "descriptionKey"
 file = "apps/client/components/KeyboardShortcutsModal.tsx"
 line = 1

@@ -36,6 +36,7 @@ C1YAl3V5hitWTYsKIMZBFGc=
 
 [[entries]]
 id = "chat-bridge-relay-node-private-key"
+title = "Chat relay TLS private key"
 file = "services/chat-bridge/docker/traefik/certs/relay-node-key.pem"
 line = 1
 value = """-----BEGIN PRIVATE KEY-----

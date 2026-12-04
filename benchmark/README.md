@@ -29,8 +29,12 @@ Create a TOML file in either category, following an existing case. Include
 source text in `[[files]]` and one or more `[[entries]]` with:
 
 - `id`, `file`, `line`, and the exact `value`.
+- `title` is the required human-readable name shown in the JSON report.
 - `expected_disposition`: `report`, `review`, `reject`, or `no_finding`.
 - `expected_associated_name`: the expected identifier, or `""` for no name.
+
+The optional `expected_providers` array lists provider IDs in the order the
+finding should return them. Omitting it or setting it to `[]` expects no providers.
 
 `no_finding` requires the scanner to produce no finding for that entry.
 Optional `confidence_min` and `confidence_max` set inclusive score bounds;

@@ -27,20 +27,20 @@ class Benchmark:
         self,
         *,
         case_loader: BenchmarkCaseLoader | None = None,
-        hunter: SecretsHunter | None = None,
+        scanner: SecretsHunter | None = None,
     ) -> None:
         self.case_loader = (
             case_loader if case_loader is not None else BenchmarkCaseLoader()
         )
-        self.hunter = hunter
+        self.scanner = scanner
 
     def run(self) -> BenchmarkReport:
         cases = self.case_loader.load_cases()
-        hunter = self.hunter if self.hunter is not None else SecretsHunter()
+        scanner = self.scanner if self.scanner is not None else SecretsHunter()
         observations = tuple(
             observation
             for case in cases
-            for observation in self._scan_case(case, hunter)
+            for observation in self._scan_case(case, scanner)
         )
         return BenchmarkReport(
             cases=cases,
@@ -48,7 +48,7 @@ class Benchmark:
         )
 
     def _scan_case(
-        self, case: BenchmarkCase, hunter: SecretsHunter
+        self, case: BenchmarkCase, scanner: SecretsHunter
     ) -> tuple[BenchmarkObservation, ...]:
         files = case.file_contents
         with tempfile.TemporaryDirectory(prefix="secrets-hunter-benchmark-") as temp:
@@ -58,7 +58,7 @@ class Benchmark:
                 destination.parent.mkdir(parents=True, exist_ok=True)
                 destination.write_text(content, encoding="utf-8")
 
-            result = hunter.scan(FilesystemSource(scan_root))
+            result = scanner.scan(FilesystemSource(scan_root))
             if result.failures or result.skips or not result.complete:
                 raise RuntimeError(
                     f"Incomplete scan for {case.case_path}: "
@@ -201,6 +201,23 @@ class Benchmark:
                     actual=finding.associated_name if finding is not None else None,
                 )
             )
+
+        actual_providers = []
+        if finding is not None and finding.semantic_analysis is not None:
+            actual_providers = [provider.id for provider in finding.semantic_analysis.providers]
+        expected_providers = list(entry.expected_providers)
+        checks.append(
+            BenchmarkCheck(
+                field="providers",
+                status=(
+                    CheckStatus.MET
+                    if actual_providers == expected_providers
+                    else CheckStatus.NOT_MET
+                ),
+                expected=expected_providers,
+                actual=actual_providers,
+            )
+        )
 
         confidence_bounds = None
         confidence_status = CheckStatus.NOT_APPLICABLE

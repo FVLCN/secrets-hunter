@@ -4,14 +4,14 @@
         "name": "secrets-hunter",
         "version": "0.9.0"
     },
-    "generated_at": "2026-11-26T21:58:05Z",
-    "case_data_sha256": "437268bd2fa55caa842c9731b805ab9c2dfdea0dda78a66f42b7dd80ea127f90",
+    "generated_at": "2026-12-04T18:40:15Z",
+    "case_data_sha256": "40a473e1e5db53a0e2427e92cbf6d3d299388a07826186cf584b17884d9624c8",
     "benchmark": {
         "case_count": 10,
         "entry_count": 37,
         "passed": true,
-        "failing_expectations": 3,
-        "known_problem_failures": 3,
+        "failing_expectations": 2,
+        "known_problem_failures": 2,
         "unexpected_findings": 0
     },
     "cases": [
@@ -80,6 +80,7 @@
         {
             "case_id": "pem-keys-positive",
             "entry_id": "chat-bridge-relay-node-private-key",
+            "title": "Chat relay TLS private key",
             "known_problem": false,
             "file": "services/chat-bridge/docker/traefik/certs/relay-node-key.pem",
             "line": 1,
@@ -101,6 +102,11 @@
                     "status": "met",
                     "expected": null,
                     "actual": null
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -227,6 +233,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "gcp-key",
+            "title": "Google API key in a .env file",
             "known_problem": false,
             "file": ".env",
             "line": 1,
@@ -248,6 +255,17 @@
                     "status": "met",
                     "expected": "GOOGLE_API_KEY",
                     "actual": "GOOGLE_API_KEY"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "gcp",
+                        "google"
+                    ],
+                    "actual": [
+                        "gcp",
+                        "google"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -370,6 +388,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "opaque-token",
+            "title": "Opaque service token in a .env file",
             "known_problem": false,
             "file": ".env",
             "line": 2,
@@ -391,6 +410,11 @@
                     "status": "met",
                     "expected": "SERVICE_TOKEN",
                     "actual": "SERVICE_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -497,6 +521,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "ci-secret-key",
+            "title": "Secret key in a GitHub Actions workflow",
             "known_problem": false,
             "file": ".github/workflows/ci-build.yml",
             "line": 1,
@@ -518,6 +543,15 @@
                     "status": "met",
                     "expected": "SECRET_KEY",
                     "actual": "SECRET_KEY"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "github"
+                    ],
+                    "actual": [
+                        "github"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -635,6 +669,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "passkey-key-seed",
+            "title": "Hardcoded seed in passkey code",
             "known_problem": false,
             "file": "api/helpers/passkey.py",
             "line": 1,
@@ -656,6 +691,11 @@
                     "status": "met",
                     "expected": "KEY_SEED",
                     "actual": "KEY_SEED"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -761,6 +801,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "password-word-identifier",
+            "title": "Password made of words joined by underscores",
             "known_problem": false,
             "file": "config/application.conf",
             "line": 1,
@@ -782,6 +823,11 @@
                     "status": "met",
                     "expected": "password",
                     "actual": "password"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -887,6 +933,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "totp-secret",
+            "title": "TOTP secret in user configuration",
             "known_problem": false,
             "file": "data/static/users.yml",
             "line": 1,
@@ -908,6 +955,11 @@
                     "status": "met",
                     "expected": "totpSecret",
                     "actual": "totpSecret"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -992,6 +1044,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "auth-token-php-define",
+            "title": "Auth token defined as a PHP constant",
             "known_problem": false,
             "file": "src/auth/Session.php",
             "line": 1,
@@ -1013,6 +1066,11 @@
                     "status": "met",
                     "expected": "AUTH_TOKEN",
                     "actual": "AUTH_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1111,6 +1169,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "session-jwt-token-python",
+            "title": "Session JWT in Python",
             "known_problem": false,
             "file": "src/auth/session.py",
             "line": 1,
@@ -1132,6 +1191,11 @@
                     "status": "met",
                     "expected": "JWT_TOKEN",
                     "actual": "JWT_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1247,6 +1311,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "session-jwt-token-rust",
+            "title": "Hex token in a Rust constant",
             "known_problem": false,
             "file": "src/auth/session.rs",
             "line": 1,
@@ -1268,6 +1333,11 @@
                     "status": "met",
                     "expected": "TOKEN",
                     "actual": "TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1354,6 +1424,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "docs-theme-api-key",
+            "title": "API key in documentation theme configuration",
             "known_problem": false,
             "file": "website/docs-theme/config.js",
             "line": 1,
@@ -1375,6 +1446,11 @@
                     "status": "met",
                     "expected": "apiKey",
                     "actual": "apiKey"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1465,6 +1541,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "password-with-spaces",
+            "title": "LDAP bind password containing spaces",
             "known_problem": true,
             "file": "internal/auth/ldap/bind/config.go",
             "line": 1,
@@ -1487,6 +1564,11 @@
                     "expected": "Password",
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": {
@@ -1508,6 +1590,7 @@
         {
             "case_id": "strong-secrets",
             "entry_id": "webhook-secret-uuid4",
+            "title": "UUIDv4 used as a webhook secret",
             "known_problem": true,
             "file": "app/services/integration.py",
             "line": 1,
@@ -1530,6 +1613,11 @@
                     "expected": "webhook_secret",
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": {
@@ -1551,6 +1639,7 @@
         {
             "case_id": "tests-and-fixtures",
             "entry_id": "oidc-conformance-client-secret",
+            "title": "Client secret in an OpenID Connect test fixture",
             "known_problem": false,
             "file": "blueprints/testing/oidc-conformance.yaml",
             "line": 1,
@@ -1572,6 +1661,11 @@
                     "status": "met",
                     "expected": "client_secret",
                     "actual": "client_secret"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1682,6 +1776,7 @@
         {
             "case_id": "tests-and-fixtures",
             "entry_id": "bearer-jwt-test",
+            "title": "Bearer JWT in a test authorization header",
             "known_problem": false,
             "file": "tests/signals/test_render.py",
             "line": 1,
@@ -1703,6 +1798,11 @@
                     "status": "met",
                     "expected": "authorization_header",
                     "actual": "authorization_header"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1837,6 +1937,7 @@
         {
             "case_id": "weak-secrets",
             "entry_id": "generic_key",
+            "title": "Opaque value in an HTML snippet’s key field",
             "known_problem": false,
             "file": "registry/blocks/code-scroll/code-scroll.html",
             "line": 2,
@@ -1858,6 +1959,11 @@
                     "status": "met",
                     "expected": "key",
                     "actual": "key"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -1967,6 +2073,7 @@
         {
             "case_id": "weak-secrets",
             "entry_id": "obfuscated-value-base64",
+            "title": "Base64-like value assigned to an obfuscated variable",
             "known_problem": false,
             "file": "src/config.js",
             "line": 1,
@@ -1988,6 +2095,11 @@
                     "status": "met",
                     "expected": "yy0D0cu1I33YSEEyQE7rtw",
                     "actual": "yy0D0cu1I33YSEEyQE7rtw"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -2115,6 +2227,7 @@
         {
             "case_id": "weak-secrets",
             "entry_id": "generic-key-base64",
+            "title": "Base64-like value assigned to a variable named key",
             "known_problem": false,
             "file": "src/config/keys.js",
             "line": 1,
@@ -2136,6 +2249,11 @@
                     "status": "met",
                     "expected": "key",
                     "actual": "key"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -2234,6 +2352,7 @@
         {
             "case_id": "database-connection-placeholders",
             "entry_id": "mongodb-connection-string-placeholder",
+            "title": "MongoDB URL with a placeholder username and password",
             "known_problem": false,
             "file": "docs/integrations/databases/mongodb.mdx",
             "line": 1,
@@ -2255,6 +2374,15 @@
                     "status": "met",
                     "expected": "connection_string",
                     "actual": "connection_string"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "mongodb"
+                    ],
+                    "actual": [
+                        "mongodb"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -2397,6 +2525,7 @@
         {
             "case_id": "hashes-and-identifiers",
             "entry_id": "openai-tool-call-id",
+            "title": "OpenAI tool call ID in a streaming response",
             "known_problem": false,
             "file": "src/ai/streaming/sse-logs/tool-call.sse",
             "line": 1,
@@ -2418,6 +2547,15 @@
                     "status": "met",
                     "expected": "id",
                     "actual": "id"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "openai"
+                    ],
+                    "actual": [
+                        "openai"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -2515,6 +2653,7 @@
         {
             "case_id": "hashes-and-identifiers",
             "entry_id": "commit-sha",
+            "title": "Git commit hash in build metadata",
             "known_problem": false,
             "file": "src/release_metadata.py",
             "line": 1,
@@ -2536,6 +2675,11 @@
                     "status": "met",
                     "expected": "BUILD_COMMIT_SHA",
                     "actual": "BUILD_COMMIT_SHA"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -2626,6 +2770,7 @@
         {
             "case_id": "hashes-and-identifiers",
             "entry_id": "image-digest",
+            "title": "Container image digest in release metadata",
             "known_problem": false,
             "file": "src/release_metadata.py",
             "line": 2,
@@ -2647,6 +2792,11 @@
                     "status": "met",
                     "expected": "IMAGE_DIGEST",
                     "actual": "IMAGE_DIGEST"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -2729,6 +2879,7 @@
         {
             "case_id": "hashes-and-identifiers",
             "entry_id": "key-frame-hash",
+            "title": "Keyframe hash in simulation code",
             "known_problem": false,
             "file": "tools/sim/key_frame_check.py",
             "line": 1,
@@ -2750,6 +2901,11 @@
                     "status": "met",
                     "expected": "KEY_FRAME",
                     "actual": "KEY_FRAME"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -2888,6 +3044,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "keyboard-shortcut-description-key",
+            "title": "Translation key for a keyboard shortcut",
             "known_problem": false,
             "file": "apps/client/components/KeyboardShortcutsModal.tsx",
             "line": 1,
@@ -2909,6 +3066,11 @@
                     "status": "met",
                     "expected": "descriptionKey",
                     "actual": "descriptionKey"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -3031,6 +3193,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "cache-key-expression",
+            "title": "Cache key built from a user ID",
             "known_problem": false,
             "file": "src/cache/key_builder.py",
             "line": 1,
@@ -3053,6 +3216,11 @@
                     "expected": null,
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": null,
@@ -3065,6 +3233,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "authorization-header-reference",
+            "title": "Token read from the HTTP Authorization header",
             "known_problem": false,
             "file": "src/http/auth_headers.py",
             "line": 1,
@@ -3087,6 +3256,11 @@
                     "expected": null,
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": null,
@@ -3099,6 +3273,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "password-template-reference",
+            "title": "Password supplied by a template reference",
             "known_problem": false,
             "file": "config/application.conf",
             "line": 1,
@@ -3121,6 +3296,11 @@
                     "expected": null,
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": null,
@@ -3133,6 +3313,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "environment-variable-reference",
+            "title": "Secret read from an environment variable",
             "known_problem": false,
             "file": "src/config/settings.py",
             "line": 1,
@@ -3155,6 +3336,11 @@
                     "expected": null,
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": null,
@@ -3167,6 +3353,7 @@
         {
             "case_id": "ordinary-code",
             "entry_id": "cache-return-expression",
+            "title": "Cache lookup using an existing key",
             "known_problem": false,
             "file": "src/cache/cache_repository.py",
             "line": 1,
@@ -3189,6 +3376,11 @@
                     "expected": null,
                     "actual": null
                 },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
                 "confidence": {
                     "status": "not_applicable",
                     "expected": null,
@@ -3201,6 +3393,7 @@
         {
             "case_id": "pem-keys-negative",
             "entry_id": "short-private-key",
+            "title": "PEM private key with an undersized body",
             "known_problem": false,
             "file": "services/auth-gateway/config/tls/server-key.pem",
             "line": 1,
@@ -3222,6 +3415,11 @@
                     "status": "met",
                     "expected": null,
                     "actual": null
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -3326,6 +3524,7 @@
         {
             "case_id": "placeholders",
             "entry_id": "app-token-test-placeholder",
+            "title": "Placeholder app token in a test",
             "known_problem": false,
             "file": "packages/server/annotate-bundle.scenarios.test.ts",
             "line": 1,
@@ -3347,6 +3546,11 @@
                     "status": "met",
                     "expected": "APP_TOKEN",
                     "actual": "APP_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -3468,6 +3672,7 @@
         {
             "case_id": "placeholders",
             "entry_id": "host-token-placeholder",
+            "title": "Placeholder host token in a scenario fixture",
             "known_problem": false,
             "file": "packages/server/annotate-bundle.scenarios.ts",
             "line": 1,
@@ -3489,6 +3694,11 @@
                     "status": "met",
                     "expected": "HOST_TOKEN",
                     "actual": "HOST_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -3585,6 +3795,7 @@
         {
             "case_id": "placeholders",
             "entry_id": "card-number-placeholder",
+            "title": "Placeholder card number in a payment test",
             "known_problem": false,
             "file": "test/api/payment.test.ts",
             "line": 1,
@@ -3606,6 +3817,11 @@
                     "status": "met",
                     "expected": "cardNum",
                     "actual": "cardNum"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -3747,6 +3963,7 @@
         {
             "case_id": "public",
             "entry_id": "stripe-public-key",
+            "title": "Stripe publishable key",
             "known_problem": false,
             "file": ".env.example",
             "line": 1,
@@ -3768,6 +3985,15 @@
                     "status": "met",
                     "expected": "STRIPE_PUBLIC_KEY",
                     "actual": "STRIPE_PUBLIC_KEY"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "stripe"
+                    ],
+                    "actual": [
+                        "stripe"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -3887,7 +4113,8 @@
         {
             "case_id": "public",
             "entry_id": "posthog-public-token",
-            "known_problem": true,
+            "title": "PostHog public project token",
+            "known_problem": false,
             "file": "cli/build.rs",
             "line": 1,
             "source_line": "const POSTHOG_API_TOKEN: &str = \"phc_raG2H9V246hkNZk6K89DZGG98qQyPrKKlicifGlpOXA\";",
@@ -3897,7 +4124,7 @@
                 "confidence_max": 10,
                 "associated_name": "POSTHOG_API_TOKEN"
             },
-            "expectation_met": false,
+            "expectation_met": true,
             "checks": {
                 "disposition": {
                     "status": "met",
@@ -3905,9 +4132,18 @@
                     "actual": "reject"
                 },
                 "associated_name": {
-                    "status": "not_met",
+                    "status": "met",
                     "expected": "POSTHOG_API_TOKEN",
-                    "actual": "str"
+                    "actual": "POSTHOG_API_TOKEN"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "posthog"
+                    ],
+                    "actual": [
+                        "posthog"
+                    ]
                 },
                 "confidence": {
                     "status": "met",
@@ -3918,15 +4154,9 @@
                     "actual": 10
                 }
             },
-            "mismatches": [
-                {
-                    "field": "associated_name",
-                    "expected": "POSTHOG_API_TOKEN",
-                    "actual": "str"
-                }
-            ],
+            "mismatches": [],
             "finding": {
-                "title": "Hardcoded str at cli/build.rs:1",
+                "title": "Hardcoded POSTHOG API TOKEN at cli/build.rs:1",
                 "location": {
                     "path": "cli/build.rs",
                     "line": 1
@@ -3938,7 +4168,7 @@
                 "match": "phc_raG2H9V246hkNZk6K89DZGG98qQyPrKKlicifGlpOXA",
                 "context": "const POSTHOG_API_TOKEN: &str = \"phc_raG2H9V246hkNZk6K89DZGG98qQyPrKKlicifGlpOXA\";",
                 "detection_method": "entropy",
-                "associated_name": "str",
+                "associated_name": "POSTHOG_API_TOKEN",
                 "severity": "INFO",
                 "decision": {
                     "rule_id": "known_public_secret",
@@ -3950,12 +4180,39 @@
                 "semantic_analysis": {
                     "matched_signals": [
                         {
-                            "concept_id": "ordinary_identifier_words",
-                            "display_name": "Ordinary identifier words",
-                            "strength": "weak",
+                            "concept_id": "auth_system_target",
+                            "display_name": "Auth system target",
+                            "strength": "strong",
                             "source": "var_name",
-                            "evidence": "str",
-                            "text": "Ordinary identifier words     [weak] · Name — str"
+                            "evidence": "api",
+                            "text": "Auth system target            [strong] · Name — api"
+                        },
+                        {
+                            "concept_id": "product_service_target",
+                            "display_name": "Product service target",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "posthog; provider: PostHog",
+                            "text": "Product service target        [strong] · Name — posthog; provider: PostHog",
+                            "provider_id": "posthog",
+                            "provider_name": "PostHog",
+                            "provider_kind": "product_service"
+                        },
+                        {
+                            "concept_id": "token_credential",
+                            "display_name": "Token credential",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "api_token",
+                            "text": "Token credential              [strong] · Name — api_token"
+                        },
+                        {
+                            "concept_id": "token_credential",
+                            "display_name": "Token credential",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "token",
+                            "text": "Token credential              [strong] · Name — token"
                         },
                         {
                             "concept_id": "version_or_reference_artifact",
@@ -3963,66 +4220,10 @@
                             "strength": "weak",
                             "source": "path",
                             "evidence": "build",
-                            "text": "Version or reference artifact [weak] · Path — build"
+                            "text": "Version or reference artifact [weak]   · Path — build"
                         }
                     ],
-                    "model_signals": [
-                        {
-                            "concept_id": "hash_artifact",
-                            "display_name": "Hash artifact",
-                            "probability": 0.7385,
-                            "decision_gate": "reject context",
-                            "decision_threshold": 0.8,
-                            "threshold_hit": false,
-                            "secondary_decision_gate": null,
-                            "secondary_decision_threshold": null,
-                            "text": "Hash artifact      [▇▇▇▇▇▇▇···] 74%"
-                        },
-                        {
-                            "concept_id": "identifier_context",
-                            "display_name": "Identifier context",
-                            "probability": 0.5722,
-                            "decision_gate": "identifier context",
-                            "decision_threshold": 0.8,
-                            "threshold_hit": false,
-                            "secondary_decision_gate": null,
-                            "secondary_decision_threshold": null,
-                            "text": "Identifier context [▇▇▇▇▇▇····] 57%"
-                        },
-                        {
-                            "concept_id": "key_credential",
-                            "display_name": "Key credential",
-                            "probability": 0.1179,
-                            "decision_gate": "credential context",
-                            "decision_threshold": 0.7,
-                            "threshold_hit": false,
-                            "secondary_decision_gate": "strong inferred credential",
-                            "secondary_decision_threshold": 0.85,
-                            "text": "Key credential     [▇·········] 12%"
-                        },
-                        {
-                            "concept_id": "test_fixture",
-                            "display_name": "Test fixture",
-                            "probability": 0.1112,
-                            "decision_gate": "fixture context",
-                            "decision_threshold": 0.8,
-                            "threshold_hit": false,
-                            "secondary_decision_gate": null,
-                            "secondary_decision_threshold": null,
-                            "text": "Test fixture       [▇·········] 11%"
-                        },
-                        {
-                            "concept_id": "secret_credential",
-                            "display_name": "Secret credential",
-                            "probability": 0.104,
-                            "decision_gate": "credential context",
-                            "decision_threshold": 0.7,
-                            "threshold_hit": false,
-                            "secondary_decision_gate": "strong inferred credential",
-                            "secondary_decision_threshold": 0.85,
-                            "text": "Secret credential  [▇·········] 10%"
-                        }
-                    ],
+                    "model_signals": [],
                     "facts": [
                         {
                             "name": "high_entropy",
@@ -4064,6 +4265,7 @@
         {
             "case_id": "public",
             "entry_id": "ssh-public-key",
+            "title": "SSH public key in Puppet configuration",
             "known_problem": false,
             "file": "infra/puppet/hieradata/common.yaml",
             "line": 1,
@@ -4085,6 +4287,11 @@
                     "status": "met",
                     "expected": "sshkey",
                     "actual": "sshkey"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
                 },
                 "confidence": {
                     "status": "met",
@@ -4180,6 +4387,7 @@
         {
             "case_id": "public",
             "entry_id": "recaptcha-v2-test-secret-key",
+            "title": "Public test secret for reCAPTCHA v2",
             "known_problem": false,
             "file": "services/auth-gateway/stages/captcha/tests.py",
             "line": 1,
@@ -4201,6 +4409,15 @@
                     "status": "met",
                     "expected": "RECAPTCHA_SECRET_KEY",
                     "actual": "RECAPTCHA_SECRET_KEY"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "google"
+                    ],
+                    "actual": [
+                        "google"
+                    ]
                 },
                 "confidence": {
                     "status": "met",

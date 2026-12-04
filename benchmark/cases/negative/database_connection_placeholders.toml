@@ -7,7 +7,9 @@ content = "\"connection_string\": \"mongodb+srv://user:pass@cluster.example.net\
 
 [[entries]]
 id = "mongodb-connection-string-placeholder"
+title = "MongoDB URL with a placeholder username and password"
 expected_associated_name = "connection_string"
+expected_providers = ["mongodb"]
 file = "docs/integrations/databases/mongodb.mdx"
 line = 1
 value = "mongodb+srv://user:pass@cluster.example.net"

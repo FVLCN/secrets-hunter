@@ -7,6 +7,7 @@ content = "const HOST_TOKEN = \"annotate-bundle-scenarios-host-token-0123456789a
 
 [[entries]]
 id = "host-token-placeholder"
+title = "Placeholder host token in a scenario fixture"
 expected_associated_name = "HOST_TOKEN"
 file = "packages/server/annotate-bundle.scenarios.ts"
 line = 1
@@ -21,6 +22,7 @@ content = "cardNum: 12345678876543210,\n"
 
 [[entries]]
 id = "card-number-placeholder"
+title = "Placeholder card number in a payment test"
 expected_associated_name = "cardNum"
 file = "test/api/payment.test.ts"
 line = 1
@@ -35,6 +37,7 @@ content = "const APP_TOKEN = \"app-token-0123456789abcdef\";\n"
 
 [[entries]]
 id = "app-token-test-placeholder"
+title = "Placeholder app token in a test"
 expected_associated_name = "APP_TOKEN"
 file = "packages/server/annotate-bundle.scenarios.test.ts"
 line = 1

@@ -25,6 +25,7 @@ class BenchmarkFile:
 @dataclass(frozen=True, slots=True)
 class BenchmarkEntry:
     id: str
+    title: str
     file: str
     line: int
     value: str
@@ -33,6 +34,7 @@ class BenchmarkEntry:
     known_problem: bool = False
     confidence_min: int | None = None
     confidence_max: int | None = None
+    expected_providers: tuple[str, ...] = ()
 
     def __post_init__(self) -> None:
         bounds = self.confidence_bounds

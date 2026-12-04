@@ -7,6 +7,7 @@ content = "client_secret: f14eb80a7af6b811ad517e348d3ed74058487af4cf2566486b40a7
 
 [[entries]]
 id = "oidc-conformance-client-secret"
+title = "Client secret in an OpenID Connect test fixture"
 expected_associated_name = "client_secret"
 file = "blueprints/testing/oidc-conformance.yaml"
 line = 1
@@ -21,6 +22,7 @@ content = "authorization_header = \"Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJzeW50
 
 [[entries]]
 id = "bearer-jwt-test"
+title = "Bearer JWT in a test authorization header"
 expected_associated_name = "authorization_header"
 file = "tests/signals/test_render.py"
 line = 1
