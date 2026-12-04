@@ -192,14 +192,13 @@ class GitHistoryScanner(BaseScanner):
             )
         except ScanCancelledError:
             return ScanResult(
-                findings=result.findings,
                 total_items=1,
                 attempted_items=1,
                 aborted=True
             )
 
         if self.session.control.cancellation.cancelled:
-            return ScanResult(
+            result = ScanResult(
                 findings=result.findings,
                 total_items=1,
                 attempted_items=1,

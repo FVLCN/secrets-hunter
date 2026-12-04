@@ -1,6 +1,6 @@
 DEFAULT_ASSIGNMENT_PATTERN_SOURCES = (
     # Assignment operators: a = "secret" or "a" = "secret" or key => "value" or key =: "value" etc.
-    r'''["']?([a-zA-Z_][a-zA-Z0-9_]*)["']?\s*(?:==|=|:=|=>|=:)\s*["'`]([^"'`]+)["'`]''',
+    r'''["']?([a-zA-Z_][a-zA-Z0-9_]*)["']?\s*(?:==|=|:=|=>|=:|:[ \t]*&?[A-Za-z_]\w*[ \t]*=)\s*["'`]([^"'`]+)["'`]''',
     # Colon key-value pairs: a: "secret" or "a": "secret" (JSON, YAML)
     r'''["']?([a-zA-Z_][a-zA-Z0-9_]*)["']?\s*:\s*["']([^"']+)["']''',
     # token = abc123def456xyz789 (unquoted)
