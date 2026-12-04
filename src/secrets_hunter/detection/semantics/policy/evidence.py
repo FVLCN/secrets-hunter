@@ -113,15 +113,21 @@ class EvidenceCollector:
         }
 
         for provider_match in provider_matches:
+            keywords = provider_match.strongest_keywords
             if provider_match.classification in {
                 ProviderPatternClassification.PUBLIC_CREDENTIAL,
                 ProviderPatternClassification.NON_SECRET_IDENTIFIER,
             }:
+                keywords = tuple(
+                    keyword for keyword in keywords
+                    if keyword.source is not EvidenceSource.PROVIDER_PATTERN
+                )
+            if not keywords:
                 continue
             target_concept_id = provider_match.target_concept_id
             evidence_by_concept[target_concept_id] = self._rank_evidence((
                 *evidence_by_concept.get(target_concept_id, ()),
-                *provider_match.strongest_keywords,
+                *keywords,
             ))
 
         return evidence_by_concept

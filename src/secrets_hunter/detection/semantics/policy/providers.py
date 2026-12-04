@@ -76,9 +76,15 @@ class ProviderMatcher:
         observation: SemanticObservation,
     ) -> tuple[ProviderMatch, ...]:
         matches: list[ProviderMatch] = []
-        matched_pattern = self.provider_patterns_by_id.get(
-            observation.provider_pattern_id
-        )
+        pattern_id = observation.provider_pattern_id
+        rejection = observation.value_rejection
+        if (
+            pattern_id is None
+            and rejection is not None
+            and rejection.provider_pattern is not None
+        ):
+            pattern_id = rejection.name
+        matched_pattern = self.provider_patterns_by_id.get(pattern_id)
         for provider in self.catalog.providers:
             evidence = self._provider_evidence(provider, tokens_by_source)
             matched_pattern_id = None

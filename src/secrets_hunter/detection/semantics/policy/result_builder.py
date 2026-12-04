@@ -103,7 +103,10 @@ def build_semantic_analysis_result(
         for provider in providers
         if provider.matched_pattern_id is not None
     )
-    rejection_facts = _provider_pattern_rejection_facts(value_rejection)
+    rejection_facts = tuple(
+        fact for fact in _provider_pattern_rejection_facts(value_rejection)
+        if fact not in provider_facts
+    )
     concept_results: list[SemanticConceptResult] = []
     for concept in concepts:
         gate = (
