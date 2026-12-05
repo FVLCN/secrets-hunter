@@ -1,166 +1,176 @@
-import re
-import tempfile
 import unittest
-
 from pathlib import Path
-from unittest.mock import MagicMock
+from unittest.mock import Mock, patch
 
-from secrets_hunter.config import CLIArgs
-from secrets_hunter.detection.fragmenter import GenericStringFragment
-from secrets_hunter.models import Confidence, DetectionMethod, Finding, Severity
-from secrets_hunter.models.config import RuntimeConfig
-from secrets_hunter.scan_modes.git_history.reader import GitHistoryReader
-from secrets_hunter.scan_modes.git_history.scanner import GitBlobRef, GitHistoryScanner
-
-TOKEN = "ghp_aB7xY2nQ9mK4pL6rT8vW1zC3dE5fG0hJ2sN"
-COMMIT_A = "4f3c2b1a9e8d7c6b5a4f302918273645abcdef12"
-COMMIT_B = "8e2f4d9a6c1b3f507a92d4e6b8c0f13579abcde0"
-
-
-def runtime_config_with_ignores() -> RuntimeConfig:
-    return RuntimeConfig(
-        secret_patterns={},
-        exclude_patterns=[],
-        exclude_keywords=[],
-        secret_keywords=[],
-        assignment_patterns=[re.compile(r"unused")],
-        ignore_files=("ignored.env",),
-        ignore_extensions=(".bin",),
-        ignore_dirs=("vendor",)
-    )
+from secrets_hunter.config import DEFAULT_SCAN_OPTIONS
+from secrets_hunter.models import Finding, GitLocation, ScanFailure, ScanResult
+from secrets_hunter.scanning.cancellation import ScanCancellation, ScanCancelledError
+from secrets_hunter.scanning.content_safety import DEFAULT_CONTENT_SAFETY_POLICY
+from secrets_hunter.scanning.content_validator import TextContentValidator
+from secrets_hunter.scanning.control import ScanControl
+from secrets_hunter.scanning.modes.git_history.reader import GitHistoryReader
+from secrets_hunter.scanning.modes.git_history.scanner import GitBlobRef, GitHistoryScanner
+from secrets_hunter.scanning.path_filter import PathFilter
+from secrets_hunter.scanning.progress import NullScanProgressObserver
+from secrets_hunter.scanning.read_result import SourceBytes, SourceReadFailure
+from secrets_hunter.scanning.session import ScanSession
+from secrets_hunter.scanning.source_identity import SourcePathResolver
+from secrets_hunter.scanning.source_scanner import SourceScanner
+from secrets_hunter.scanning.text_reader import SourceTextReader
 
 
-def finding(line: int) -> Finding:
-    return Finding(
-        title="Hardcoded API key",
-        file="repo/.env",
-        line=line,
-        type="API Key",
-        match=TOKEN,
-        context=f"GITHUB_TOKEN={TOKEN}",
-        severity=Severity.HIGH,
-        confidence_reasoning="pattern",
-        detection_method=DetectionMethod.PATTERN,
-        confidence=Confidence.VERIFIED,
-        fragment=GenericStringFragment(TOKEN)
-    )
-
-
-def make_git_reader(
-    repo_root: Path,
-    commits: list[str],
-    changed_files: dict[str, list[str]],
-    matching_paths: set[str] | None = None,
-) -> GitHistoryReader:
-    reader = MagicMock(spec=GitHistoryReader)
-    reader.repo_root = repo_root
-    reader.list_commits.side_effect = lambda revset, max_count=None: (
-        commits if max_count is None else commits[:max_count]
-    )
-    reader.list_changed_files.side_effect = lambda commit_sha: changed_files.get(commit_sha, [])
-    reader.target_matches.side_effect = lambda target_path, repo_rel_path: (
-        True if matching_paths is None else repo_rel_path in matching_paths
-    )
-    return reader
+COMMIT = "4f3c2b1a9e8d7c6b5a4f302918273645abcdef12"
 
 
 class TestGitHistoryScanner(unittest.TestCase):
-    def test_collect_git_blobs_sets_empty_message_when_no_commits_selected(self):
-        with tempfile.TemporaryDirectory() as td:
-            scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), td, "HEAD")
-            reader = make_git_reader(Path(td), [], {})
+    def setUp(self):
+        self.root = Path(__file__).resolve().parent
+        self.reader = Mock(spec=GitHistoryReader)
+        self.reader.repo_root = self.root
+        self.source_scanner = Mock(spec=SourceScanner)
+        session = ScanSession(
+            options=DEFAULT_SCAN_OPTIONS,
+            control=ScanControl(ScanCancellation(), NullScanProgressObserver()),
+            executor=Mock(),
+            source_scanner=self.source_scanner,
+        )
+        self.scanner = GitHistoryScanner(
+            session=session,
+            path_filter=PathFilter({"ignored.env"}, {".bin"}, {"vendor"}),
+            content_validator=TextContentValidator(DEFAULT_CONTENT_SAFETY_POLICY),
+            source_text_reader=SourceTextReader(DEFAULT_CONTENT_SAFETY_POLICY),
+            target=str(self.root),
+            revset="main..HEAD",
+            max_count=1,
+        )
 
-            blobs = scanner.collect_git_blobs(reader)
+    def scan_blob(self):
+        return self.scanner.scan_git_blob(
+            self.reader, SourcePathResolver(self.root), COMMIT, ".env",
+        )
 
-        self.assertEqual(blobs, [])
-        self.assertEqual(scanner.empty_message, "No commits selected")
+    def test_empty_plan_forwards_revset_and_limit(self):
+        self.reader.list_commits.return_value = []
+        with patch(
+            "secrets_hunter.scanning.modes.git_history.scanner.GitHistoryReader",
+            return_value=self.reader,
+        ):
+            plan = self.scanner.create_work_plan()
 
-    def test_collect_git_blobs_filters_target_mismatches_and_ignored_paths(self):
-        with tempfile.TemporaryDirectory() as td:
-            scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), td, "HEAD")
-            reader = make_git_reader(
-                Path(td),
-                commits=[COMMIT_A],
-                changed_files={
-                    COMMIT_A: [
-                        ".env",
-                        "ignored.env",
-                        "image.bin",
-                        "vendor/config.env",
-                        "other/.env",
-                    ],
-                },
-                matching_paths={".env", "ignored.env", "image.bin", "vendor/config.env"}
-            )
+        self.reader.list_commits.assert_called_once_with("main..HEAD", max_count=1)
+        self.assertEqual(plan.total_items, 0)
+        self.assertEqual(tuple(plan.events), ())
+        self.reader.list_changed_files.assert_not_called()
 
-            blobs = scanner.collect_git_blobs(reader)
+    def test_iter_git_blobs_filters_target_and_ignored_paths(self):
+        self.reader.list_commits.return_value = [COMMIT]
+        self.reader.list_changed_files.return_value = [
+            ".env", "ignored.env", "image.bin", "vendor/config.env", "other/.env",
+        ]
+        self.reader.target_matches.side_effect = (
+            lambda target, path: target == self.root and path != "other/.env"
+        )
 
-        self.assertEqual(blobs, [GitBlobRef(COMMIT_A, ".env")])
+        self.assertEqual(list(self.scanner.iter_git_blobs(self.reader)), [GitBlobRef(COMMIT, ".env")])
 
-    def test_collect_git_blobs_honors_max_count(self):
-        with tempfile.TemporaryDirectory() as td:
-            scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), td, "HEAD", max_count=1)
-            reader = make_git_reader(
-                Path(td),
-                commits=[COMMIT_A, COMMIT_B],
-                changed_files={COMMIT_A: ["a.env"], COMMIT_B: ["b.env"]}
-            )
+    def test_blob_read_failure_preserves_label_and_reason(self):
+        self.reader.read_blob.return_value = SourceReadFailure("missing object")
 
-            blobs = scanner.collect_git_blobs(reader)
+        result = self.scan_blob()
 
-        self.assertEqual(blobs, [GitBlobRef(COMMIT_A, "a.env")])
+        self.assertEqual(result, ScanResult(
+            total_items=1,
+            attempted_items=1,
+            failures=(ScanFailure(label=f"{COMMIT[:12]}:.env", message="missing object"),),
+        ))
+        self.source_scanner.scan.assert_not_called()
+        self.reader.list_added_lines.assert_not_called()
 
-    def test_scan_git_blob_returns_failure_when_blob_is_missing(self):
-        git_reader = MagicMock()
-        git_reader.read_blob.return_value = None
-        scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), ".", "HEAD")
+    def test_binary_blob_counts_as_success_without_scanning(self):
+        self.reader.read_blob.return_value = SourceBytes(b"\x00\x01\x02")
 
-        findings, success = scanner.scan_git_blob(git_reader, COMMIT_A, ".env")
+        result = self.scan_blob()
 
-        self.assertEqual(findings, [])
-        self.assertFalse(success)
+        self.assertEqual(result, ScanResult(total_items=1, attempted_items=1, successful_items=1))
+        self.source_scanner.scan.assert_not_called()
+        self.reader.list_added_lines.assert_not_called()
 
-    def test_scan_git_blob_skips_binary_blob_as_success(self):
-        git_reader = MagicMock()
-        git_reader.read_blob.return_value = b"\x00\x01\x02"
-        scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), ".", "HEAD")
-        scanner.scan_lines = MagicMock()
+    def test_scan_git_blob_filters_findings_by_added_lines(self):
+        self.reader.read_blob.return_value = SourceBytes(b"one\ntwo\nthree\n")
+        location = GitLocation(path=".env", commit_sha=COMMIT, line=1)
+        findings = tuple(Mock(spec=Finding, location=location.at_line(n)) for n in (1, 2, 3))
+        self.source_scanner.scan.return_value = ScanResult(
+            findings=findings, total_items=1, attempted_items=1, successful_items=1,
+        )
 
-        findings, success = scanner.scan_git_blob(git_reader, COMMIT_A, ".env")
+        for added_lines, expected in (({2}, (findings[1],)), (set(), ())):
+            with self.subTest(added_lines=added_lines):
+                self.reader.list_added_lines.return_value = added_lines
+                self.source_scanner.scan.reset_mock()
 
-        self.assertEqual(findings, [])
-        self.assertTrue(success)
-        scanner.scan_lines.assert_not_called()
+                result = self.scan_blob()
 
-    def test_scan_git_blob_keeps_findings_only_on_added_lines_and_attaches_commit(self):
-        with tempfile.TemporaryDirectory() as td:
-            git_reader = MagicMock()
-            git_reader.repo_root = Path(td)
-            git_reader.read_blob.return_value = b"line1\nline2\nline3\n"
-            git_reader.list_added_lines.return_value = {2}
-            scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), td, "HEAD")
-            scanner.scan_lines = MagicMock(return_value=([finding(1), finding(2), finding(3)], True))
+                self.assertEqual(result, ScanResult(
+                    findings=expected, total_items=1, attempted_items=1, successful_items=1,
+                ))
+                self.source_scanner.scan.assert_called_once()
+                lines, source = self.source_scanner.scan.call_args.args
+                self.assertEqual(list(lines), ["one\n", "two\n", "three\n"])
+                self.assertEqual(source.location, location)
+                self.assertEqual(source.display_label, str(self.root / ".env"))
 
-            findings, success = scanner.scan_git_blob(git_reader, COMMIT_A, ".env")
+    def test_cancel_after_diff_preserves_only_added_line_findings(self):
+        location = GitLocation(path=".env", commit_sha=COMMIT, line=1)
+        existing = Mock(spec=Finding, location=location)
+        introduced = Mock(spec=Finding, location=location.at_line(2))
+        self.reader.read_blob.return_value = SourceBytes(b"existing\nintroduced\n")
+        self.source_scanner.scan.return_value = ScanResult(
+            findings=(existing, introduced),
+            total_items=1,
+            attempted_items=1,
+            successful_items=1,
+        )
 
-        self.assertTrue(success)
-        self.assertEqual([f.line for f in findings], [2])
-        self.assertEqual(findings[0].commit, COMMIT_A)
-        scanner.scan_lines.assert_called_once()
-        lines_arg, display_path_arg = scanner.scan_lines.call_args.args
-        self.assertEqual(list(lines_arg), ["line1\n", "line2\n", "line3\n"])
-        self.assertEqual(display_path_arg, Path(td) / ".env")
+        def cancel_and_return_added_lines(_commit_sha, _path):
+            self.scanner.session.control.cancellation.cancel()
+            return {2}
 
-    def test_scan_git_blob_returns_no_findings_when_no_added_lines(self):
-        with tempfile.TemporaryDirectory() as td:
-            git_reader = MagicMock()
-            git_reader.repo_root = Path(td)
-            git_reader.read_blob.return_value = b"line1\n"
-            git_reader.list_added_lines.return_value = set()
-            scanner = GitHistoryScanner(runtime_config_with_ignores(), CLIArgs(), td, "HEAD")
-            scanner.scan_lines = MagicMock(return_value=([finding(1)], True))
+        self.reader.list_added_lines.side_effect = cancel_and_return_added_lines
+        result = self.scan_blob()
 
-            findings, success = scanner.scan_git_blob(git_reader, COMMIT_A, ".env")
+        self.assertEqual(result, ScanResult(
+            findings=(introduced,),
+            total_items=1,
+            attempted_items=1,
+            successful_items=0,
+            aborted=True,
+        ))
 
-        self.assertEqual(findings, [])
-        self.assertTrue(success)
+    def test_cancel_during_diff_discards_unverified_blob_findings(self):
+        location = GitLocation(path=".env", commit_sha=COMMIT, line=1)
+        findings = tuple(
+            Mock(spec=Finding, location=location.at_line(n)) for n in (1, 2)
+        )
+        self.reader.read_blob.return_value = SourceBytes(b"first\nsecond\n")
+        self.source_scanner.scan.return_value = ScanResult(
+            findings=findings,
+            total_items=1,
+            attempted_items=1,
+            successful_items=1,
+        )
+
+        def cancel_during_diff(_commit_sha, _path):
+            self.scanner.session.control.cancellation.cancel()
+            raise ScanCancelledError()
+
+        self.reader.list_added_lines.side_effect = cancel_during_diff
+        result = self.scan_blob()
+
+        self.reader.list_added_lines.assert_called_once_with(COMMIT, ".env")
+        self.assertEqual(result, ScanResult(
+            findings=(),
+            total_items=1,
+            attempted_items=1,
+            successful_items=0,
+            aborted=True,
+        ))
