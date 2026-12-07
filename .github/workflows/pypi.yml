@@ -1,8 +1,6 @@
 name: pypi
 
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
     inputs:
       ref:
@@ -19,55 +17,22 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    outputs:
-      ref: ${{ steps.pick_ref.outputs.ref }}
-    steps:
-      - name: Pick ref
-        id: pick_ref
-        shell: bash
-        run: |
-          if [ "${{ github.event_name }}" = "push" ]; then
-            echo "ref=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
-          else
-            echo "ref=${{ inputs.ref }}" >> "$GITHUB_OUTPUT"
-          fi
-      
-      - name: Checkout
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.pick_ref.outputs.ref }}
-      
-      - name: Set up Python
-        uses: actions/setup-python@v6
-        with:
-          python-version: "3.13"
-      
-      - name: Build dists
-        run: |
-          python -m pip install -U pip build twine
-          python -m build
-      
-      - name: Verify distributions
-        run: |
-          ls -lh dist/
-          twine check dist/*
-          # Ensure both wheel and sdist exist
-          test $(ls dist/*.whl | wc -l) -eq 1
-          test $(ls dist/*.tar.gz | wc -l) -eq 1
-      
-      - name: Upload dist artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: python-dists
-          path: dist/
-          retention-days: 30
+  verify:
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ inputs.ref }}
+      validate_release: ${{ inputs.publish }}
+
+  dists:
+    needs: verify
+    uses: ./.github/workflows/_python-dists.yml
+    with:
+      sha: ${{ needs.verify.outputs.sha }}
 
   publish:
-    needs: build
+    needs: dists
     runs-on: ubuntu-latest
-    if: github.event_name == 'push' || inputs.publish == 'true'
+    if: inputs.publish
     permissions:
       id-token: write
     environment:
@@ -75,12 +40,12 @@ jobs:
       url: https://pypi.org/project/secrets-hunter/
     steps:
       - name: Download dists
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: python-dists
           path: dist/
-      
+
       - name: Publish to PyPI (Trusted Publishing)
-        uses: pypa/gh-action-pypi-publish@release/v1
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
         with:
-          skip-existing: ${{ github.event_name != 'push' }}  # Only skip for manual 
+          skip-existing: true
