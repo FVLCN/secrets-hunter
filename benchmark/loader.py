@@ -254,4 +254,3 @@ class BenchmarkCaseLoader:
         if not isinstance(value, str):
             raise ValueError(f"{case_path} {field} must be a string")
         return value
-

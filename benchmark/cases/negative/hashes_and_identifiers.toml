@@ -62,4 +62,3 @@ value = "fda202b49c36b8fb505d117d9955e93bbcec3657b2e8fe47a2d68bef6db2b19f"
 expected_disposition = "reject"
 confidence_min = 0
 confidence_max = 10
-

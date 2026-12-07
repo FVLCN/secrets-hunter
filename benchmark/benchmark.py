@@ -243,4 +243,3 @@ class Benchmark:
             )
         )
         return tuple(checks)
-
