@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=65.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -17,7 +17,7 @@ authors = [
 
 [project.urls]
 Repository = "https://github.com/FVLCN/secrets-hunter"
-Homepage = "https://fvlcn.dev"
+Homepage = "https://fvlcn.dev/secrets-hunter/"
 
 [project.scripts]
 secrets-hunter = "secrets_hunter.cli:main"
@@ -25,7 +25,6 @@ secrets-hunter = "secrets_hunter.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["secrets_hunter*"]
-exclude = ["tests*"]
 
 [tool.setuptools]
 include-package-data = true
