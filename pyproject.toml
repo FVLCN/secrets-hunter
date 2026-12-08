@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "secrets-hunter"
 version = "0.9.0"
-description = "The Secrets Scanner that respects your time"
+description = "Context-aware secrets detection with explainable decisions"
 readme = { file = "README.md", content-type = "text/markdown" }
 requires-python = ">=3.12"
 license = "MIT"
