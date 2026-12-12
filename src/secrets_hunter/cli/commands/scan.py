@@ -12,6 +12,8 @@ from secrets_hunter.cli.source_adapters import (
     CLI_SCAN_MODE_REGISTRY,
     CLI_SOURCE_ADAPTERS
 )
+from secrets_hunter.cli.source_adapters.domain import DOMAIN_SOURCE
+from secrets_hunter.cli.source_adapters.git_history import GIT_SOURCE
 from secrets_hunter.config import (
     FindingPresentationOptions,
     FindingSelectionOptions,
@@ -30,7 +32,7 @@ from secrets_hunter.reporters.json_reporter import JSONReporter
 from secrets_hunter.reporters.sarif_reporter import SARIFReporter
 from secrets_hunter.runtime import load_application_runtime
 
-from ..defaults import DEFAULT_CLI_SCAN_SOURCE
+from ..defaults import DEFAULT_CLI_SCAN_SOURCE, FINDINGS_EXIT_CODE
 from ..options import add_scan_options
 from ..protocols import SubparserRegistry
 from ..validation import (
@@ -74,13 +76,13 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
     validate_config_options(parser, args)
 
     try:
-        if args.source != "git":
+        if args.source != GIT_SOURCE:
             if args.git_revset is not None:
-                raise ValueError("--revset requires --source git")
+                raise ValueError(f"--revset requires --source {GIT_SOURCE}")
             if args.git_max_count is not None:
-                raise ValueError("--max-count requires --source git")
-        if args.skip_tls_verify and args.source != "domain":
-            raise ValueError("--skip-tls-verify requires --source domain")
+                raise ValueError(f"--max-count requires --source {GIT_SOURCE}")
+        if args.skip_tls_verify and args.source != DOMAIN_SOURCE:
+            raise ValueError(f"--skip-tls-verify requires --source {DOMAIN_SOURCE}")
 
         ScanOptionsValidator.validate(create_scan_options(args))
         FindingSelectionOptionsValidator.validate(
@@ -195,6 +197,6 @@ def run(args: argparse.Namespace) -> int:
         finding.disposition is not Disposition.REJECT
         for finding in selected_findings
     ):
-        return 2
+        return FINDINGS_EXIT_CODE
 
     return 0

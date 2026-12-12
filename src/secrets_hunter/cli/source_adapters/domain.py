@@ -4,7 +4,8 @@ from secrets_hunter.application import DomainSource
 from secrets_hunter.scanning.modes.domain.mode import DOMAIN_MODE
 
 
-NAMES = ("domain",)
+DOMAIN_SOURCE = "domain"
+NAMES = (DOMAIN_SOURCE,)
 SCAN_MODE = DOMAIN_MODE
 
 

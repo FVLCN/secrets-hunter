@@ -9,8 +9,13 @@ from secrets_hunter.config import (
 from .defaults import (
     DEFAULT_FAIL_ON_FINDINGS,
     DEFAULT_LOG_LEVEL,
-    DEFAULT_SKIP_TLS_VERIFY
+    DEFAULT_SKIP_TLS_VERIFY,
+    FINDINGS_EXIT_CODE,
 )
+
+
+REPORT_FILES_GROUP = "report files"
+REPORT_FILE_EXTENSIONS = {"json_output": "json", "sarif_output": "sarif"}
 
 
 def add_config_option(parser: argparse.ArgumentParser) -> None:
@@ -55,18 +60,14 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
         )
     )
     add_config_option(parser)
-    parser.add_argument(
-        "--json",
-        dest="json_output",
-        metavar="FILE",
-        help="export results to JSON file",
-    )
-    parser.add_argument(
-        "--sarif",
-        dest="sarif_output",
-        metavar="FILE",
-        help="export results to SARIF file",
-    )
+    report_files = parser.add_argument_group(REPORT_FILES_GROUP)
+    for dest, extension in REPORT_FILE_EXTENSIONS.items():
+        report_files.add_argument(
+            f"--{extension}",
+            dest=dest,
+            metavar="FILE",
+            help=f"export results to {extension.upper()} file",
+        )
     parser.add_argument(
         "--hex-entropy",
         type=float,
@@ -141,7 +142,7 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
         "--fail-on-findings",
         action="store_true",
         default=DEFAULT_FAIL_ON_FINDINGS,
-        help="exit with code 2 if report contains non-rejected findings",
+        help=f"exit with code {FINDINGS_EXIT_CODE} if report contains non-rejected findings",
     )
     parser.add_argument(
         "--truncate-long-matches",

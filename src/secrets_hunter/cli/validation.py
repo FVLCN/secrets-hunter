@@ -1,6 +1,8 @@
 import argparse
 from pathlib import Path
 
+from .options import REPORT_FILE_EXTENSIONS
+
 
 def validate_config_options(
     parser: argparse.ArgumentParser,
@@ -18,11 +20,13 @@ def validate_output_options(
     parser: argparse.ArgumentParser,
     args: argparse.Namespace
 ) -> None:
-    if args.json_output and args.sarif_output:
-        parser.error("--json and --sarif cannot be used together")
+    outputs = [(flag_name, getattr(args, dest)) for dest, flag_name in REPORT_FILE_EXTENSIONS.items()]
+    supplied_flags = [f"--{flag_name}" for flag_name, path in outputs if path]
+    if len(supplied_flags) > 1:
+        parser.error(f"{' and '.join(supplied_flags)} cannot be used together")
 
-    _validate_output_file(parser, args.json_output, "json")
-    _validate_output_file(parser, args.sarif_output, "sarif")
+    for flag_name, path in outputs:
+        _validate_output_file(parser, path, flag_name)
 
 
 def _validate_output_file(

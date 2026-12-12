@@ -4,7 +4,8 @@ from secrets_hunter.application import GitHistorySource
 from secrets_hunter.scanning.modes.git_history.mode import GIT_HISTORY_MODE
 
 
-NAMES = ("git",)
+GIT_SOURCE = "git"
+NAMES = (GIT_SOURCE,)
 SCAN_MODE = GIT_HISTORY_MODE
 
 
