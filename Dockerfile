@@ -31,11 +31,8 @@ RUN useradd -m -u 10001 appuser \
  && mkdir -p /work \
  && chown -R appuser:appuser /work
 
-WORKDIR /tmp
-COPY --from=builder /build/dist/*.whl /tmp/
-RUN python -m pip install --upgrade pip \
- && python -m pip install /tmp/*.whl \
- && rm -rf /tmp/*.whl
+RUN --mount=type=bind,from=builder,source=/build/dist,target=/wheels \
+    python -m pip install --no-index /wheels/*.whl
 
 USER appuser
 WORKDIR /work

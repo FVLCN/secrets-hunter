@@ -1,109 +1,126 @@
 import ssl
-import urllib.error
 import unittest
-
 from email.message import Message
-from unittest.mock import MagicMock, patch
+from io import BytesIO
+from unittest.mock import patch
+from urllib.error import HTTPError, URLError
+from urllib.request import HTTPSHandler
+from urllib.response import addinfourl
 
-from secrets_hunter.scan_modes.domain.client import DomainClient
+from secrets_hunter.scanning.cancellation import ScanCancellation
+from secrets_hunter.scanning.modes.domain.client import DomainClient, FetchedHttpResponse
+from secrets_hunter.scanning.read_result import SourceCancelled, SourceMissing, SourceReadFailure
+
+
+URL = "https://example.test/app/.env"
+
+
+def make_client(domain="example.test", *, max_source_bytes=1024, **options):
+    return DomainClient(
+        domain,
+        max_source_bytes=max_source_bytes,
+        source_timeout_seconds=5,
+        cancellation=ScanCancellation(),
+        **options,
+    )
+
+
+def ok_response(url, body):
+    response = addinfourl(BytesIO(body), Message(), url, code=200)
+    response.msg = "OK"
+    return response
 
 
 class TestDomainClient(unittest.TestCase):
-    def test_normalizes_plain_domain_to_https_base_url(self):
-        client = DomainClient("fvlcn.dev")
+    def test_normalizes_base_url(self):
+        for domain, expected in (
+            ("example.test", "https://example.test/"),
+            ("https://example.test/app", "https://example.test/app/"),
+            ("https://example.test/app?q=1#section", "https://example.test/app/"),
+        ):
+            with self.subTest(domain=domain):
+                self.assertEqual(make_client(domain).base_url, expected)
 
-        self.assertEqual(client.base_url, "https://fvlcn.dev/")
+    def test_rejects_invalid_base_url(self):
+        for domain in ("file:///sample", "https:///missing-host"):
+            with self.subTest(domain=domain):
+                with self.assertRaises(ValueError):
+                    make_client(domain)
 
-    def test_normalizes_url_path_to_trailing_slash_base_url(self):
-        client = DomainClient("https://fvlcn.dev/app")
+    def test_read_returns_body_and_effective_url_at_size_limit(self):
+        client = make_client(max_source_bytes=4)
+        with patch.object(client.opener, "open", return_value=ok_response(URL, b"data")):
+            result = client.read_url(URL)
+        self.assertEqual(result, FetchedHttpResponse(b"data", URL))
 
-        self.assertEqual(client.base_url, "https://fvlcn.dev/app/")
+    def test_follows_relative_redirect(self):
+        client = make_client()
+        effective = "https://example.test/app/config/env"
+        headers = Message()
+        headers["Location"] = "config/env"
+        redirect = HTTPError(URL, 302, "Found", headers, None)
+        responses = [redirect, ok_response(effective, b"redirected data")]
 
-    def test_normalizes_url_by_dropping_query_and_fragment(self):
-        client = DomainClient("https://fvlcn.dev/app?token=abc#section")
+        with patch.object(client.opener, "open", side_effect=responses) as open_request:
+            result = client.read_url(URL)
 
-        self.assertEqual(client.base_url, "https://fvlcn.dev/app/")
+        requested_urls = [call.args[0].full_url for call in open_request.call_args_list]
+        self.assertEqual(requested_urls, [URL, effective])
+        self.assertEqual(result, FetchedHttpResponse(b"redirected data", effective))
 
-    def test_rejects_non_http_domain_scheme(self):
-        with self.assertRaises(ValueError):
-            DomainClient("file:///etc/passwd")
+    def test_404_returns_missing(self):
+        client = make_client()
+        error = HTTPError(URL, 404, "Not Found", Message(), None)
+        with patch.object(client.opener, "open", side_effect=error):
+            self.assertEqual(client.read_url(URL), SourceMissing())
 
-    def test_rejects_malformed_domain_without_host(self):
-        with self.assertRaises(ValueError):
-            DomainClient("https:///missing-host")
+    def test_connection_error_returns_failure(self):
+        client = make_client()
+        with patch.object(client.opener, "open", side_effect=URLError("connection refused")):
+            result = client.read_url(URL)
+        self.assertIsInstance(result, SourceReadFailure)
+        self.assertIn("connection refused", result.message)
 
-    def test_read_url_returns_body_for_2xx_response(self):
-        response = MagicMock()
-        response.status = 200
-        response.read.return_value = b"GITHUB_TOKEN=ghp_aB7xY2nQ9mK4pL6rT8vW1zC3dE5fG0hJ2sN"
-        response.__enter__.return_value = response
+    def test_invalid_request_url_fails_before_open(self):
+        client = make_client()
+        for url in ("file:///sample", "https:///missing-host"):
+            with self.subTest(url=url):
+                with patch.object(client.opener, "open") as open_request:
+                    result = client.read_url(url)
+                self.assertIsInstance(result, SourceReadFailure)
+                open_request.assert_not_called()
 
-        with patch("urllib.request.urlopen", return_value=response) as urlopen:
-            body, success = DomainClient("fvlcn.dev").read_url("https://fvlcn.dev/.env")
+    def test_tls_verification_defaults_on_and_can_be_disabled(self):
+        for options, verify in (({}, True), ({"skip_tls_verify": True}, False)):
+            with self.subTest(options=options):
+                client = make_client(**options)
+                reply = ok_response(URL, b"ok")
+                with patch.object(HTTPSHandler, "do_open", return_value=reply) as transport:
+                    result = client.read_url(URL)
 
-        self.assertEqual(body, b"GITHUB_TOKEN=ghp_aB7xY2nQ9mK4pL6rT8vW1zC3dE5fG0hJ2sN")
-        self.assertTrue(success)
-        urlopen.assert_called_once()
+                self.assertEqual(result, FetchedHttpResponse(b"ok", URL))
+                transport.assert_called_once()
+                context = transport.call_args.kwargs.get("context")
+                if context is None:
+                    # urllib can delegate to HTTPSConnection's verified default.
+                    self.assertTrue(verify)
+                else:
+                    self.assertEqual(context.check_hostname, verify)
+                    expected_mode = ssl.CERT_REQUIRED if verify else ssl.CERT_NONE
+                    self.assertEqual(context.verify_mode, expected_mode)
 
-    def test_read_url_skips_non_2xx_response_as_successful_fetch(self):
-        response = MagicMock()
-        response.status = 302
-        response.__enter__.return_value = response
+    def test_cancelled_read_never_opens_request(self):
+        client = make_client()
+        client.cancellation.cancel()
+        with patch.object(client.opener, "open") as open_request:
+            self.assertEqual(client.read_url(URL), SourceCancelled())
+        open_request.assert_not_called()
 
-        with patch("urllib.request.urlopen", return_value=response):
-            body, success = DomainClient("fvlcn.dev").read_url("https://fvlcn.dev/.env")
-
-        self.assertIsNone(body)
-        self.assertTrue(success)
-
-    def test_read_url_treats_404_as_successful_miss(self):
-        error = urllib.error.HTTPError(
-            "https://fvlcn.dev/.env",
-            404,
-            "Not Found",
-            hdrs=Message(),
-            fp=None
-        )
-
-        with patch("urllib.request.urlopen", side_effect=error):
-            body, success = DomainClient("fvlcn.dev").read_url("https://fvlcn.dev/.env")
-
-        self.assertIsNone(body)
-        self.assertTrue(success)
-
-    def test_read_url_treats_url_error_as_failed_fetch(self):
-        error = urllib.error.URLError("connection refused")
-
-        with patch("urllib.request.urlopen", side_effect=error):
-            body, success = DomainClient("fvlcn.dev").read_url("https://fvlcn.dev/.env")
-
-        self.assertIsNone(body)
-        self.assertFalse(success)
-
-    def test_read_url_rejects_non_http_url_without_opening_it(self):
-        with patch("urllib.request.urlopen") as urlopen:
-            body, success = DomainClient("fvlcn.dev").read_url("file:///etc/passwd")
-
-        self.assertIsNone(body)
-        self.assertFalse(success)
-        urlopen.assert_not_called()
-
-    def test_read_url_rejects_url_without_host_without_opening_it(self):
-        with patch("urllib.request.urlopen") as urlopen:
-            body, success = DomainClient("fvlcn.dev").read_url("https:///missing-host")
-
-        self.assertIsNone(body)
-        self.assertFalse(success)
-        urlopen.assert_not_called()
-
-    def test_tls_verification_uses_urlopen_default_by_default(self):
-        client = DomainClient("fvlcn.dev")
-
-        self.assertIsNone(client.ssl_context)
-
-    def test_skip_tls_verify_creates_ssl_context(self):
-        client = DomainClient("fvlcn.dev", skip_tls_verify=True)
-
-        self.assertIsNotNone(client.ssl_context)
-        self.assertFalse(client.ssl_context.check_hostname)
-        self.assertEqual(client.ssl_context.verify_mode, ssl.CERT_NONE)
+    def test_streamed_body_over_limit_without_content_length(self):
+        limit = DomainClient.READ_CHUNK_BYTES
+        client = make_client(max_source_bytes=limit)
+        response = ok_response(URL, b"x" * limit + b"y")
+        with patch.object(client.opener, "open", return_value=response):
+            result = client.read_url(URL)
+        self.assertIsInstance(result, SourceReadFailure)
+        self.assertIn(f"maximum is {limit} bytes", result.message)

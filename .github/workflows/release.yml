@@ -1,0 +1,52 @@
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    if: ${{ !github.event.deleted }}
+    uses: ./.github/workflows/tests.yml
+    with:
+      ref: ${{ github.sha }}
+      validate_release: true
+
+  docker:
+    needs: verify
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/_docker-build.yml
+    with:
+      sha: ${{ needs.verify.outputs.sha }}
+      release_ref: ${{ github.ref_name }}
+      release_version: ${{ needs.verify.outputs.release_version }}
+      push: true
+
+  dists:
+    needs: verify
+    uses: ./.github/workflows/_python-dists.yml
+    with:
+      sha: ${{ needs.verify.outputs.sha }}
+
+  pypi:
+    needs: dists
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/project/secrets-hunter/
+    permissions:
+      id-token: write
+    steps:
+      - name: Download verified distributions
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: python-dists
+          path: dist/
+
+      - name: Publish to PyPI (Trusted Publishing)
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # release/v1
