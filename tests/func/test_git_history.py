@@ -4,7 +4,8 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from tests.func.helpers import load_docs_theme_api_key, run_scan_cli
+from benchmark.fixtures import load_docs_theme_api_key
+from tests.func.helpers import run_scan_cli
 
 
 def git(repo, *args):

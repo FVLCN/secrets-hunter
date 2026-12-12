@@ -7,7 +7,8 @@ from pathlib import Path
 from threading import Thread
 from unittest.mock import patch
 
-from tests.func.helpers import load_docs_theme_api_key, run_scan_cli
+from benchmark.fixtures import load_docs_theme_api_key
+from tests.func.helpers import run_scan_cli
 
 
 class TestDomainCLI(unittest.TestCase):
