@@ -18,6 +18,8 @@ authors = [
 [project.urls]
 Repository = "https://github.com/FVLCN/secrets-hunter"
 Homepage = "https://fvlcn.dev/secrets-hunter/"
+Documentation = "https://docs.fvlcn.dev/secrets-hunter/"
+Benchmark = "https://fvlcn.dev/secrets-hunter/benchmark/"
 
 [project.scripts]
 secrets-hunter = "secrets_hunter.cli:main"
