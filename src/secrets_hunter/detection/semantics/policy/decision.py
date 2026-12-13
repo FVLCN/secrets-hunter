@@ -21,6 +21,18 @@ class _RuleMatch:
     outcome: RuleOutcome
 
 
+def strong_fixture_confidence_cap(
+    groups: PolicyConceptGroups,
+    outcome: RuleOutcome,
+    cap: float,
+) -> bool:
+    return (
+        groups.matched((ConceptId.TEST_FIXTURE,))
+        and outcome.disposition is not Disposition.REJECT
+        and (outcome.disposition is Disposition.REPORT or outcome.confidence > cap)
+    )
+
+
 class SecretDecisionPolicy:
     def __init__(
         self,
@@ -75,16 +87,9 @@ class SecretDecisionPolicy:
         winner = matches[0]
         fixture_cap: RuleActivation | None = None
         confidence_cap = self.policy.confidence.fixture_confidence_cap
-        if (
-            groups.matched((ConceptId.TEST_FIXTURE,))
-            and winner.outcome.disposition is not Disposition.REJECT
-            and (
-                winner.outcome.disposition is Disposition.REPORT
-                or winner.outcome.confidence > confidence_cap
-            )
-        ):
+        if strong_fixture_confidence_cap(groups, winner.outcome, confidence_cap):
             fixture_cap = RuleActivation(
-                rule_id="strong_fixture_confidence_cap",
+                rule_id=strong_fixture_confidence_cap.__name__,
                 phase=DecisionPhase.CONSTRAINT.name.lower(),
                 priority=0,
                 disposition=Disposition.REVIEW,

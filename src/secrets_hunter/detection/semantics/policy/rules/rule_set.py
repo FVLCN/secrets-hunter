@@ -1,17 +1,16 @@
 from collections.abc import Callable
 from dataclasses import fields
-from functools import wraps
 
 from secrets_hunter.detection.semantics.catalog.policy import ConfidencePolicy
 from secrets_hunter.models import Disposition
 
-from .context import DecisionContext
-from .models import DecisionPhase, DecisionRule, RuleOutcome
-
-type RulePredicate = Callable[[DecisionContext], bool]
-type ReasoningResolver = Callable[[DecisionContext], str]
-type ConfidenceResolver = Callable[[ConfidencePolicy], float]
-type Reasoning = str | ReasoningResolver
+from .models import (
+    ConfidenceResolver,
+    DecisionPhase,
+    DecisionRule,
+    Reasoning,
+    RulePredicate,
+)
 
 _CONFIDENCE_FIELDS = frozenset(
     field.name
@@ -94,27 +93,14 @@ class RuleSet:
                 confidence or _confidence_for_rule(rule_id),
             )
 
-            @wraps(predicate)
-            def evaluate(context: DecisionContext) -> RuleOutcome | None:
-                if not predicate(context):
-                    return None
-
-                resolved_reasoning = (
-                    reasoning(context)
-                    if callable(reasoning)
-                    else reasoning
-                )
-                return RuleOutcome(
-                    disposition=disposition,
-                    confidence=resolve_confidence(context.policy.confidence),
-                    reasoning=resolved_reasoning,
-                )
-
             self._rules.append(DecisionRule(
                 rule_id=rule_id,
                 phase=self._phase,
                 priority=priority,
-                evaluate=evaluate,
+                predicate=predicate,
+                disposition=disposition,
+                resolve_confidence=resolve_confidence,
+                reasoning=reasoning,
             ))
             return predicate
 

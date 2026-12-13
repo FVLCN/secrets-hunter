@@ -2,6 +2,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from enum import IntEnum
 
+from secrets_hunter.detection.semantics.catalog.policy import ConfidencePolicy
 from secrets_hunter.models import Disposition
 
 from .context import DecisionContext
@@ -29,7 +30,9 @@ class RuleOutcome:
             raise ValueError("Rule reasoning must not be empty")
 
 
-type RuleEvaluator = Callable[[DecisionContext], RuleOutcome | None]
+type RulePredicate = Callable[[DecisionContext], bool]
+type ConfidenceResolver = Callable[[ConfidencePolicy], float]
+type Reasoning = str | Callable[[DecisionContext], str]
 
 
 @dataclass(frozen=True)
@@ -37,7 +40,10 @@ class DecisionRule:
     rule_id: str
     phase: DecisionPhase
     priority: int
-    evaluate: RuleEvaluator
+    predicate: RulePredicate
+    disposition: Disposition
+    resolve_confidence: ConfidenceResolver
+    reasoning: Reasoning
 
     def __post_init__(self) -> None:
         if not self.rule_id:
@@ -52,3 +58,14 @@ class DecisionRule:
     @property
     def precedence(self) -> tuple[int, int]:
         return int(self.phase), self.priority
+
+    def evaluate(self, context: DecisionContext) -> RuleOutcome | None:
+        if not self.predicate(context):
+            return None
+
+        reasoning = self.reasoning(context) if callable(self.reasoning) else self.reasoning
+        return RuleOutcome(
+            disposition=self.disposition,
+            confidence=self.resolve_confidence(context.policy.confidence),
+            reasoning=reasoning,
+        )
