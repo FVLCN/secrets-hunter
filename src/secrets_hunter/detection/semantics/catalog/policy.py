@@ -42,6 +42,7 @@ class ConfidencePolicy:
     neutral_high_entropy_identifier: float
     contextual_high_entropy_identifier: float
     unknown_high_entropy_identifier: float
+    short_assignment_confidence_cap: float
     high_entropy_assigned: float
     weak_name_credential_with_target: float
     strong_credential: float

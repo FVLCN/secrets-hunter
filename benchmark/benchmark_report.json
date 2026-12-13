@@ -4,11 +4,11 @@
         "name": "secrets-hunter",
         "version": "0.9.0"
     },
-    "generated_at": "2026-12-04T18:40:15Z",
-    "case_data_sha256": "40a473e1e5db53a0e2427e92cbf6d3d299388a07826186cf584b17884d9624c8",
+    "generated_at": "2026-12-13T19:43:36Z",
+    "case_data_sha256": "c3032649977ce1444901e9c1b90f05ae724a0ed9036d58ff936151a87b02c97c",
     "benchmark": {
         "case_count": 10,
-        "entry_count": 37,
+        "entry_count": 39,
         "passed": true,
         "failing_expectations": 2,
         "known_problem_failures": 2,
@@ -2350,6 +2350,153 @@
             }
         },
         {
+            "case_id": "weak-secrets",
+            "entry_id": "short-assignment-number",
+            "title": "Large number assigned to n",
+            "known_problem": false,
+            "file": "src/lib.by",
+            "line": 1,
+            "source_line": "n = 326346467707938981935094718245103565323",
+            "expected": {
+                "disposition": "review",
+                "confidence_min": 35,
+                "confidence_max": 40,
+                "associated_name": "n"
+            },
+            "expectation_met": true,
+            "checks": {
+                "disposition": {
+                    "status": "met",
+                    "expected": "review",
+                    "actual": "review"
+                },
+                "associated_name": {
+                    "status": "met",
+                    "expected": "n",
+                    "actual": "n"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
+                "confidence": {
+                    "status": "met",
+                    "expected": {
+                        "min": 35,
+                        "max": 40
+                    },
+                    "actual": 40
+                }
+            },
+            "mismatches": [],
+            "finding": {
+                "title": "Hardcoded n at src/lib.by:1",
+                "location": {
+                    "path": "src/lib.by",
+                    "line": 1
+                },
+                "finding_kind": {
+                    "id": "high_entropy_hex",
+                    "display_name": "High Entropy Hex String"
+                },
+                "match": "326346467707938981935094718245103565323",
+                "context": "n = 326346467707938981935094718245103565323",
+                "detection_method": "entropy",
+                "associated_name": "n",
+                "severity": "MEDIUM",
+                "decision": {
+                    "rule_id": "high_entropy_short_assignment",
+                    "phase": "semantic",
+                    "disposition": "review",
+                    "confidence": 40,
+                    "reasoning": "High-entropy value assigned to a short name"
+                },
+                "semantic_analysis": {
+                    "matched_signals": [
+                        {
+                            "concept_id": "identifier_context",
+                            "display_name": "Identifier context",
+                            "strength": "weak",
+                            "source": "name_role",
+                            "evidence": "short assignment name",
+                            "text": "Identifier context [weak] · Name — short assignment name"
+                        }
+                    ],
+                    "model_signals": [
+                        {
+                            "concept_id": "key_credential",
+                            "display_name": "Key credential",
+                            "probability": 0.2487,
+                            "decision_gate": "credential context",
+                            "decision_threshold": 0.7,
+                            "threshold_hit": false,
+                            "secondary_decision_gate": "strong inferred credential",
+                            "secondary_decision_threshold": 0.85,
+                            "text": "Key credential     [▇▇········] 25%"
+                        },
+                        {
+                            "concept_id": "auth_system_target",
+                            "display_name": "Auth system target",
+                            "probability": 0.2089,
+                            "decision_gate": "target context",
+                            "decision_threshold": 0.7,
+                            "threshold_hit": false,
+                            "secondary_decision_gate": null,
+                            "secondary_decision_threshold": null,
+                            "text": "Auth system target [▇▇········] 21%"
+                        },
+                        {
+                            "concept_id": "hash_artifact",
+                            "display_name": "Hash artifact",
+                            "probability": 0.1525,
+                            "decision_gate": "reject context",
+                            "decision_threshold": 0.8,
+                            "threshold_hit": false,
+                            "secondary_decision_gate": null,
+                            "secondary_decision_threshold": null,
+                            "text": "Hash artifact      [▇▇········] 15%"
+                        },
+                        {
+                            "concept_id": "secret_credential",
+                            "display_name": "Secret credential",
+                            "probability": 0.1381,
+                            "decision_gate": "credential context",
+                            "decision_threshold": 0.7,
+                            "threshold_hit": false,
+                            "secondary_decision_gate": "strong inferred credential",
+                            "secondary_decision_threshold": 0.85,
+                            "text": "Secret credential  [▇·········] 14%"
+                        }
+                    ],
+                    "facts": [
+                        {
+                            "name": "high_entropy",
+                            "display_name": "High entropy in value",
+                            "evidence": "3.27 bits/char >= 3.00 hex threshold",
+                            "text": "High entropy in value (3.27 bits/char >= 3.00 hex threshold)",
+                            "details": {
+                                "bits_per_character": 3.2681962069889896,
+                                "threshold": 3.0,
+                                "entropy_family": "hex"
+                            }
+                        },
+                        {
+                            "name": "short_assignment_name",
+                            "display_name": "Short assignment name",
+                            "evidence": "\"n\": 1 character, fewer than 3",
+                            "text": "Short assignment name (\"n\": 1 character, fewer than 3)",
+                            "source": "var_name",
+                            "details": {
+                                "associated_name": "n",
+                                "length": 1
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
             "case_id": "database-connection-placeholders",
             "entry_id": "mongodb-connection-string-placeholder",
             "title": "MongoDB URL with a placeholder username and password",
@@ -2524,6 +2671,108 @@
         },
         {
             "case_id": "hashes-and-identifiers",
+            "entry_id": "json-id",
+            "title": "Random ID in JSON",
+            "known_problem": false,
+            "file": "data.json",
+            "line": 1,
+            "source_line": "{\"id\": \"nheYAgtS8JNX0acv3oIsmxzDQrfOpbwT\"}",
+            "expected": {
+                "disposition": "reject",
+                "confidence_min": 0,
+                "confidence_max": 8,
+                "associated_name": "id"
+            },
+            "expectation_met": true,
+            "checks": {
+                "disposition": {
+                    "status": "met",
+                    "expected": "reject",
+                    "actual": "reject"
+                },
+                "associated_name": {
+                    "status": "met",
+                    "expected": "id",
+                    "actual": "id"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
+                "confidence": {
+                    "status": "met",
+                    "expected": {
+                        "min": 0,
+                        "max": 8
+                    },
+                    "actual": 5
+                }
+            },
+            "mismatches": [],
+            "finding": {
+                "title": "Hardcoded id at data.json:1",
+                "location": {
+                    "path": "data.json",
+                    "line": 1
+                },
+                "finding_kind": {
+                    "id": "high_entropy_base64",
+                    "display_name": "High Entropy Base64 String"
+                },
+                "match": "nheYAgtS8JNX0acv3oIsmxzDQrfOpbwT",
+                "context": "{\"id\": \"nheYAgtS8JNX0acv3oIsmxzDQrfOpbwT\"}",
+                "detection_method": "entropy",
+                "associated_name": "id",
+                "severity": "INFO",
+                "decision": {
+                    "rule_id": "context_reject",
+                    "phase": "semantic",
+                    "disposition": "reject",
+                    "confidence": 5,
+                    "reasoning": "Non-secret identifier context"
+                },
+                "semantic_analysis": {
+                    "matched_signals": [
+                        {
+                            "concept_id": "identifier_context",
+                            "display_name": "Identifier context",
+                            "strength": "strong",
+                            "source": "name_role",
+                            "evidence": "exactly \"id\"",
+                            "text": "Identifier context [strong] · Name — exactly \"id\""
+                        }
+                    ],
+                    "model_signals": [],
+                    "facts": [
+                        {
+                            "name": "high_entropy",
+                            "display_name": "High entropy in value",
+                            "evidence": "5.00 bits/char >= 4.25 base64 threshold",
+                            "text": "High entropy in value (5.00 bits/char >= 4.25 base64 threshold)",
+                            "details": {
+                                "bits_per_character": 5.0,
+                                "threshold": 4.25,
+                                "entropy_family": "base64"
+                            }
+                        },
+                        {
+                            "name": "short_assignment_name",
+                            "display_name": "Short assignment name",
+                            "evidence": "\"id\": 2 characters, fewer than 3",
+                            "text": "Short assignment name (\"id\": 2 characters, fewer than 3)",
+                            "source": "var_name",
+                            "details": {
+                                "associated_name": "id",
+                                "length": 2
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "case_id": "hashes-and-identifiers",
             "entry_id": "openai-tool-call-id",
             "title": "OpenAI tool call ID in a streaming response",
             "known_problem": false,
@@ -2583,11 +2832,11 @@
                 "associated_name": "id",
                 "severity": "INFO",
                 "decision": {
-                    "rule_id": "short_assignment_name",
+                    "rule_id": "known_provider_identifier",
                     "phase": "structural",
                     "disposition": "reject",
                     "confidence": 2,
-                    "reasoning": "Assigned variable name is shorter than 3 characters"
+                    "reasoning": "Known non-secret provider identifier (OpenAI function or tool call identifier)"
                 },
                 "semantic_analysis": {
                     "matched_signals": [

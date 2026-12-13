@@ -9,19 +9,6 @@ from .rule_set import RuleSet
 rules = RuleSet(DecisionPhase.STRUCTURAL)
 
 
-@rules.when(
-    priority=300,
-    disposition=Disposition.REJECT,
-    confidence=lambda values: values.value_rejected_blocking,
-    reasoning="assigned variable name is shorter than 3 characters",
-)
-def short_assignment_name(context: DecisionContext) -> bool:
-    return (
-        context.has_fact(FactId.SHORT_ASSIGNMENT_NAME)
-        and context.has_fact(FactId.HIGH_ENTROPY)
-    )
-
-
 def _rejection_reasoning(context: DecisionContext) -> str:
     rejection = context.observation.value_rejection
 

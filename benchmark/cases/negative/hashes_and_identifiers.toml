@@ -62,3 +62,20 @@ value = "fda202b49c36b8fb505d117d9955e93bbcec3657b2e8fe47a2d68bef6db2b19f"
 expected_disposition = "reject"
 confidence_min = 0
 confidence_max = 10
+
+[[files]]
+path = "data.json"
+content = '''
+{"id": "nheYAgtS8JNX0acv3oIsmxzDQrfOpbwT"}
+'''
+
+[[entries]]
+id = "json-id"
+title = "Random ID in JSON"
+expected_associated_name = "id"
+file = "data.json"
+line = 1
+value = "nheYAgtS8JNX0acv3oIsmxzDQrfOpbwT"
+expected_disposition = "reject"
+confidence_min = 0
+confidence_max = 8

@@ -12,7 +12,7 @@ from secrets_hunter.detection.semantics.evidence_sources import (
     evidence_source_priority,
 )
 from secrets_hunter.detection.semantics.matching import contains_phrase
-from secrets_hunter.detection.semantics.observation.models import SemanticObservation
+from secrets_hunter.detection.semantics.observation import FactId, SemanticObservation
 from secrets_hunter.models import RejectionKind
 
 from .models import ConceptKeywordEvidence, ProviderMatch
@@ -55,6 +55,19 @@ class EvidenceCollector:
                 )
                 for token in observation.neutral_identifier_tokens
             )
+
+        if (
+            concept.id is ConceptId.IDENTIFIER_CONTEXT
+            and observation.has_fact(FactId.SHORT_ASSIGNMENT_NAME)
+            and observation.has_fact(FactId.HIGH_ENTROPY)
+            and not observation.name_role_tokens
+        ):
+            evidence.append(ConceptKeywordEvidence(
+                term=FactId.SHORT_ASSIGNMENT_NAME.value,
+                source=EvidenceSource.NAME_ROLE,
+                strength=EvidenceStrength.WEAK,
+                display_term="short assignment name",
+            ))
 
         if (
             concept.id is ConceptId.PLACEHOLDER_VALUE

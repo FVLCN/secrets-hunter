@@ -80,6 +80,23 @@ def unknown_high_entropy_identifier(context: DecisionContext) -> bool:
 
 
 @rules.when(
+    priority=1450,
+    disposition=Disposition.REVIEW,
+    confidence=lambda values: min(
+        values.high_entropy_assigned,
+        values.short_assignment_confidence_cap,
+    ),
+    reasoning="high-entropy value assigned to a short name",
+)
+def high_entropy_short_assignment(context: DecisionContext) -> bool:
+    return (
+        context.has_fact(FactId.SHORT_ASSIGNMENT_NAME)
+        and not context.has_explicit_identifier_context
+        and high_entropy_assigned(context)
+    )
+
+
+@rules.when(
     priority=1400,
     disposition=Disposition.REVIEW,
     reasoning="assigned high-entropy value",
