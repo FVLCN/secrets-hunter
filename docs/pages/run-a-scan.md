@@ -29,7 +29,9 @@ secrets-hunter scan
     Name:       apiKey
     Context:    ***MASKED***
     Decision:   Report — credential evidence with hash-shaped value
-    Facts:      Hash-shaped value (MD5 shape), High entropy in value (3.78 bits/char >= 3.00 hex threshold)
+    Facts:
+      Hash-shaped value (MD5 shape)
+      High entropy in value (3.78 bits/char >= 3.00 hex threshold)
     Matched:
       auth_system_target [strong]
           Name: api

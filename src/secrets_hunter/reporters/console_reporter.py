@@ -86,9 +86,12 @@ class ConsoleReporter(BaseConsoleReporter):
             semantic_analysis = f.semantic_analysis
 
             if semantic_analysis:
-                facts = [fact.text for fact in semantic_analysis.facts]
-                if facts:
-                    lines.append(f"    Facts:      {', '.join(facts)}")
+                if semantic_analysis.facts:
+                    lines.append("    Facts:")
+                    lines.extend(
+                        f"      {fact.text}"
+                        for fact in semantic_analysis.facts
+                    )
 
                 matched = tuple(
                     concept

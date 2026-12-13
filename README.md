@@ -49,7 +49,9 @@ Compare the `Decision` and `Matched` lines to see how the variable name affects 
     Name:       SESSION_TOKEN
     Context:    ***MASKED***
     Decision:   Report — credential evidence with hash-shaped value
-    Facts:      Hash-shaped value (SHA1 shape), High entropy in value (3.80 bits/char >= 3.00 hex threshold)
+    Facts:
+      Hash-shaped value (SHA1 shape)
+      High entropy in value (3.80 bits/char >= 3.00 hex threshold)
     Matched:
       auth_system_target [strong]
           Name: session
@@ -64,7 +66,9 @@ Compare the `Decision` and `Matched` lines to see how the variable name affects 
     Name:       BUILD_COMMIT_SHA
     Context:    ***MASKED***
     Decision:   Reject — non-secret artifact evidence
-    Facts:      Hash-shaped value (SHA1 shape), High entropy in value (3.80 bits/char >= 3.00 hex threshold)
+    Facts:
+      Hash-shaped value (SHA1 shape)
+      High entropy in value (3.80 bits/char >= 3.00 hex threshold)
     Matched:
       hash_artifact [strong]
           Name: sha
