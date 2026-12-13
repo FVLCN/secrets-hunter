@@ -1,4 +1,3 @@
-from secrets_hunter.detection.semantics.observation import FactId
 from secrets_hunter.detection.rejection_catalog import rejection_label
 from secrets_hunter.models import Disposition, RejectionKind
 
@@ -85,16 +84,6 @@ def known_provider_identifier(context: DecisionContext) -> bool:
         rejection is not None
         and rejection.kind is RejectionKind.PROVIDER_IDENTIFIER
     )
-
-
-@rules.when(
-    priority=100,
-    disposition=Disposition.REJECT,
-    confidence=lambda values: values.artifact_reject,
-    reasoning="public cryptographic artifact",
-)
-def public_crypto_artifact(context: DecisionContext) -> bool:
-    return context.has_fact(FactId.PUBLIC_CRYPTO_ARTIFACT)
 
 
 RULES = rules.freeze()
