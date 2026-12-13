@@ -4,11 +4,11 @@
         "name": "secrets-hunter",
         "version": "0.9.0"
     },
-    "generated_at": "2026-12-13T19:43:36Z",
-    "case_data_sha256": "c3032649977ce1444901e9c1b90f05ae724a0ed9036d58ff936151a87b02c97c",
+    "generated_at": "2026-12-13T20:06:23Z",
+    "case_data_sha256": "e329bbe4d4df4ba83f63fc831b3efbf5395add74053b744ceee3f9e46799998e",
     "benchmark": {
         "case_count": 10,
-        "entry_count": 39,
+        "entry_count": 40,
         "passed": true,
         "failing_expectations": 2,
         "known_problem_failures": 2,
@@ -4035,6 +4035,176 @@
                                 "bits_per_character": 4.415018399365577,
                                 "threshold": 4.25,
                                 "entropy_family": "base64"
+                            }
+                        }
+                    ]
+                }
+            }
+        },
+        {
+            "case_id": "placeholders",
+            "entry_id": "repeated-character-api-key",
+            "title": "Google API key filled with zeros",
+            "known_problem": false,
+            "file": "src/config.json",
+            "line": 1,
+            "source_line": "{\"secret_key\": \"AIza00000000000000000000000000000000000\"}",
+            "expected": {
+                "disposition": "reject",
+                "confidence_min": 0,
+                "confidence_max": 5,
+                "associated_name": "secret_key"
+            },
+            "expectation_met": true,
+            "checks": {
+                "disposition": {
+                    "status": "met",
+                    "expected": "reject",
+                    "actual": "reject"
+                },
+                "associated_name": {
+                    "status": "met",
+                    "expected": "secret_key",
+                    "actual": "secret_key"
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [
+                        "gcp"
+                    ],
+                    "actual": [
+                        "gcp"
+                    ]
+                },
+                "confidence": {
+                    "status": "met",
+                    "expected": {
+                        "min": 0,
+                        "max": 5
+                    },
+                    "actual": 2
+                }
+            },
+            "mismatches": [],
+            "finding": {
+                "title": "Hardcoded secret key at src/config.json:1",
+                "location": {
+                    "path": "src/config.json",
+                    "line": 1
+                },
+                "finding_kind": {
+                    "id": "gcp_api_key",
+                    "display_name": "Google Cloud API Key"
+                },
+                "match": "AIza00000000000000000000000000000000000",
+                "context": "{\"secret_key\": \"AIza00000000000000000000000000000000000\"}",
+                "detection_method": "pattern",
+                "associated_name": "secret_key",
+                "severity": "INFO",
+                "decision": {
+                    "rule_id": "exact_value_rejection",
+                    "phase": "structural",
+                    "disposition": "reject",
+                    "confidence": 2,
+                    "reasoning": "Repeated character placeholder (10+ in a row)"
+                },
+                "semantic_analysis": {
+                    "matched_signals": [
+                        {
+                            "concept_id": "cloud_provider_target",
+                            "display_name": "Cloud provider target",
+                            "strength": "strong",
+                            "source": "provider_pattern",
+                            "evidence": "Google Cloud",
+                            "text": "Cloud provider target [strong] · Provider pattern  — Google Cloud",
+                            "provider_id": "gcp",
+                            "provider_name": "Google Cloud",
+                            "provider_kind": "cloud_provider",
+                            "matched_pattern_id": "gcp_api_key"
+                        },
+                        {
+                            "concept_id": "key_credential",
+                            "display_name": "Key credential",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "secret_key",
+                            "text": "Key credential        [strong] · Name              — secret_key"
+                        },
+                        {
+                            "concept_id": "key_credential",
+                            "display_name": "Key credential",
+                            "strength": "weak",
+                            "source": "var_name",
+                            "evidence": "key",
+                            "text": "Key credential        [weak]   · Name              — key"
+                        },
+                        {
+                            "concept_id": "key_credential",
+                            "display_name": "Key credential",
+                            "strength": "weak",
+                            "source": "finding_kind",
+                            "evidence": "key",
+                            "text": "Key credential        [weak]   · Finding kind      — key"
+                        },
+                        {
+                            "concept_id": "placeholder_value",
+                            "display_name": "Placeholder value",
+                            "strength": "strong",
+                            "source": "rejection_pattern",
+                            "evidence": "repeated character",
+                            "text": "Placeholder value     [strong] · Rejection pattern — repeated character"
+                        },
+                        {
+                            "concept_id": "secret_credential",
+                            "display_name": "Secret credential",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "secret_key",
+                            "text": "Secret credential     [strong] · Name              — secret_key"
+                        },
+                        {
+                            "concept_id": "secret_credential",
+                            "display_name": "Secret credential",
+                            "strength": "strong",
+                            "source": "var_name",
+                            "evidence": "secret",
+                            "text": "Secret credential     [strong] · Name              — secret"
+                        }
+                    ],
+                    "model_signals": [
+                        {
+                            "concept_id": "auth_system_target",
+                            "display_name": "Auth system target",
+                            "probability": 0.2803,
+                            "decision_gate": "target context",
+                            "decision_threshold": 0.7,
+                            "threshold_hit": false,
+                            "secondary_decision_gate": null,
+                            "secondary_decision_threshold": null,
+                            "text": "Auth system target [▇▇▇·······] 28%"
+                        }
+                    ],
+                    "facts": [
+                        {
+                            "name": "known_pattern_match",
+                            "display_name": "Known pattern match",
+                            "evidence": "Google Cloud API Key",
+                            "text": "Known pattern match (Google Cloud API Key)",
+                            "source": "finding_kind",
+                            "details": {
+                                "finding_kind": "gcp_api_key"
+                            }
+                        },
+                        {
+                            "name": "known_provider",
+                            "display_name": "Known provider",
+                            "evidence": "Google Cloud",
+                            "text": "Known provider (Google Cloud)",
+                            "source": "provider_pattern",
+                            "details": {
+                                "provider_id": "gcp",
+                                "provider_pattern_id": "gcp_api_key",
+                                "provider_pattern_classification": "secret"
                             }
                         }
                     ]

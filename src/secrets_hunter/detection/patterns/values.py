@@ -3,6 +3,12 @@ import re
 
 VALUE_BOUNDARY_CHARS = '.,;:()[]{}<>"\'`'
 
+MIN_CHARACTER_RUN = 10
+REPEATED_CHARACTER_RE = re.compile(
+    rf"(.)\1{{{MIN_CHARACTER_RUN - 1}}}",
+    re.DOTALL,
+)
+
 JWT_TOKEN_BODY_PATTERN = (
     r"eyJ[A-Za-z0-9_-]*\.eyJ[A-Za-z0-9_-]*\.[A-Za-z0-9_-]*"
 )

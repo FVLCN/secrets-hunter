@@ -44,7 +44,9 @@ from secrets_hunter.detection.patterns.values import (
     DB_EXAMPLE_URI_RE,
     DB_PASSWORD_IN_URI_RE,
     DB_PLACEHOLDER_RE,
+    MIN_CHARACTER_RUN,
     POSTGRES_LOCAL_DEFAULT_URI_RE,
+    REPEATED_CHARACTER_RE,
 )
 from secrets_hunter.detection.detectors.models import DetectionCandidate
 from secrets_hunter.detection.fragmenter import DBConnectionFragment, PEMKeyFragment
@@ -87,6 +89,13 @@ MISSING_PEM_FOOTER = RejectionReason(
     name="Missing",
     category="PEM footer"
 )
+REPEATED_CHARACTER_PLACEHOLDER = RejectionReason(
+    kind=RejectionKind.PLACEHOLDER,
+    name="repeated character",
+    category="placeholder",
+    detail=f"{MIN_CHARACTER_RUN}+ in a row",
+)
+
 DB_CONN_PLACEHOLDER = RejectionPattern(
     pattern=DB_PLACEHOLDER_RE,
     reason=RejectionReason(
@@ -486,6 +495,9 @@ class CandidateRejectionAnalyzer:
         if len(decoded_body) < MIN_PEM_BODY_BYTES:
             return TOO_SHORT_PEM_BODY
 
+        if REPEATED_CHARACTER_RE.search(normalized_body):
+            return REPEATED_CHARACTER_PLACEHOLDER
+
         return None
 
     @staticmethod
@@ -575,6 +587,9 @@ class CandidateRejectionAnalyzer:
             and exact_provider_rejection.kind is RejectionKind.PROVIDER_IDENTIFIER
         ):
             return exact_provider_rejection
+
+        if REPEATED_CHARACTER_RE.search(lexical_subject):
+            return exact_provider_rejection or REPEATED_CHARACTER_PLACEHOLDER
 
         fragment = candidate.fragment
 

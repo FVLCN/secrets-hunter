@@ -45,3 +45,21 @@ value = "app-token-0123456789abcdef"
 expected_disposition = "reject"
 confidence_min = 0
 confidence_max = 5
+
+[[files]]
+path = "src/config.json"
+content = '''
+{"secret_key": "AIza00000000000000000000000000000000000"}
+'''
+
+[[entries]]
+id = "repeated-character-api-key"
+title = "Google API key filled with zeros"
+expected_associated_name = "secret_key"
+expected_providers = ["gcp"]
+file = "src/config.json"
+line = 1
+value = "AIza00000000000000000000000000000000000"
+expected_disposition = "reject"
+confidence_min = 0
+confidence_max = 5
