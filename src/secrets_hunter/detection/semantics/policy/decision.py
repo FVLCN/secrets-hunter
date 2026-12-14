@@ -15,6 +15,9 @@ from .rules import (
 )
 
 
+FIXTURE_CAP_DISPOSITION = Disposition.REVIEW
+
+
 @dataclass(frozen=True)
 class _RuleMatch:
     rule: DecisionRule
@@ -95,7 +98,7 @@ class SecretDecisionPolicy:
                 rule_id=strong_fixture_confidence_cap.__name__,
                 phase=DecisionPhase.CONSTRAINT.name.lower(),
                 priority=0,
-                disposition=Disposition.REVIEW,
+                disposition=FIXTURE_CAP_DISPOSITION,
                 confidence=min(winner.outcome.confidence, confidence_cap),
                 reasoning="strong fixture evidence",
                 selected=True,

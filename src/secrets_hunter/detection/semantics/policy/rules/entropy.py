@@ -62,8 +62,8 @@ def neutral_high_entropy_identifier(context: DecisionContext) -> bool:
     reasoning="high-entropy value in unknown identifier context",
 )
 def unknown_high_entropy_identifier(context: DecisionContext) -> bool:
-    """A high-entropy value is assigned to a name containing at least one
-    unrecognized token. There is no credential or target context.
+    """A high-entropy value has the `Unrecognized tokens in name` fact
+    and no credential or target context.
     """
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
