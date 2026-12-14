@@ -4,8 +4,12 @@ import re
 IDENTIFIER_RE = re.compile(
     r"^(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)*|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*|[a-z][a-zA-Z0-9]*)$"
 )
+QUOTED_MIN_LENGTH = 5
 QUOTED_STRING_RE = re.compile(
-    r'"((?:\\.|[^"\\]){5,})"|\'((?:\\.|[^\'\\]){5,})\'|`((?:\\.|[^`\\]){5,})`'
+    "|".join(
+        rf"{quote}((?:\\.|[^{quote}\\]){{{QUOTED_MIN_LENGTH},}}){quote}"
+        for quote in ('"', "'", "`")
+    )
 )
 
 
