@@ -16,6 +16,9 @@ from .facts import FactId, make_fact
 from .models import SemanticInput, SemanticObservation
 
 
+VALUE_LENGTH_BOUNDARIES = (0, 16, 24, 32, 40, 64, 128)
+
+
 class SemanticObservationBuilder:
     def __init__(
         self,
@@ -233,7 +236,7 @@ class SemanticObservationBuilder:
             finding_kind_tokens=finding_kind_tokens,
             rejection_pattern_tokens=rejection_tokens,
             value_shape_tokens=value_shape_tokens,
-            value_length_bucket=bucket_number(len(value), (0, 16, 24, 32, 40, 64, 128)),
+            value_length_bucket=bucket_number(len(value), VALUE_LENGTH_BOUNDARIES),
             value_entropy_bucket=bucket_number(value_entropy, (0, 2, 3, 4, 5, 6)),
             english_words_in_value_tokens=english_words_in_value_tokens,
             value_rejection=value_rejection,
