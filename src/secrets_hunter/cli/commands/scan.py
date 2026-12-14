@@ -25,7 +25,7 @@ from secrets_hunter.config.validation import (
     ScanOptionsValidator
 )
 from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
-from secrets_hunter.models import Disposition
+from secrets_hunter.models import Disposition, Finding, ScanResult
 from secrets_hunter.reporters.console_reporter import ConsoleReporter
 from secrets_hunter.reporters.finding_presentation import present_findings
 from secrets_hunter.reporters.finding_selection import select_for_reporting
@@ -132,6 +132,23 @@ def create_finding_presentation_options(
     )
 
 
+def _scan_exit_code(
+    result: ScanResult,
+    selected_findings: list[Finding],
+    fail_on_findings: bool
+) -> int:
+    if not result.complete:
+        return 1
+
+    if fail_on_findings and any(
+        finding.disposition is not Disposition.REJECT
+        for finding in selected_findings
+    ):
+        return FINDINGS_EXIT_CODE
+
+    return 0
+
+
 def run(args: argparse.Namespace) -> int:
     scan_options = create_scan_options(args)
     selection_options = create_finding_selection_options(args)
@@ -179,6 +196,11 @@ def run(args: argparse.Namespace) -> int:
             total_detected_findings=len(result.findings)
         )
 
+    exit_code = _scan_exit_code(
+        result,
+        selected_findings,
+        args.fail_on_findings
+    )
     if args.json_output:
         JSONReporter.export(
             prepared_scan.source_description,
@@ -190,17 +212,13 @@ def run(args: argparse.Namespace) -> int:
             presentation_options=presentation_options
         )
     elif args.sarif_output:
-        SARIFReporter.export(finding_views, args.sarif_output)
+        SARIFReporter.export(
+            result,
+            finding_views,
+            args.sarif_output,
+            exit_code=exit_code
+        )
     else:
         ConsoleReporter.format_report(finding_views)
 
-    if not result.complete:
-        return 1
-
-    if args.fail_on_findings and any(
-        finding.disposition is not Disposition.REJECT
-        for finding in selected_findings
-    ):
-        return FINDINGS_EXIT_CODE
-
-    return 0
+    return exit_code

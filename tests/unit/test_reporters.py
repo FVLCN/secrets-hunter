@@ -59,8 +59,11 @@ class TestReporters(unittest.TestCase):
         return json.loads(path.read_text(encoding="utf-8"))
 
     def export_sarif(self, findings, *, options=DEFAULT_FINDING_PRESENTATION_OPTIONS):
+        result = ScanResult(
+            findings=findings, total_items=1, attempted_items=1, successful_items=1,
+        )
         path = self.directory / "results.sarif"
-        SARIFReporter.export(present_findings(findings, options), str(path))
+        SARIFReporter.export(result, present_findings(findings, options), str(path), exit_code=0)
         return json.loads(path.read_text(encoding="utf-8"))
 
     def test_json_reports_detected_and_selected_findings(self):

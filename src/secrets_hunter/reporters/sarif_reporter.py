@@ -1,7 +1,12 @@
 import json
 import logging
+import re
+
+from http import HTTPStatus
+from urllib.parse import urlsplit
 
 from secrets_hunter import __version__
+from secrets_hunter.models import ScanFailure, ScanFailureKind, ScanResult
 from secrets_hunter.reporters.finding_view import FindingView
 from secrets_hunter.reporters.source_location import (
     source_location_kind,
@@ -11,9 +16,77 @@ from secrets_hunter.reporters.source_location import (
 logger = logging.getLogger(__name__)
 
 
+def _safe_failure_label(label: str) -> str:
+    if not label.lower().startswith(("http://", "https://")):
+        return label
+
+    try:
+        url = urlsplit(label)
+    except ValueError:
+        return "HTTP source"
+
+    return url._replace(
+        netloc=url.netloc.rsplit("@", 1)[-1],
+        query="",
+        fragment=""
+    ).geturl()
+
+
+def _safe_failure_message(failure: ScanFailure) -> str:
+    """Keep untrusted server responses, Git output and exception text out of SARIF."""
+    if failure.kind is ScanFailureKind.INTERNAL:
+        return "Internal scanner error"
+
+    if match := re.match(r"HTTP ([0-9]{3})\b", failure.message):
+        code = int(match[1])
+        if code in HTTPStatus:
+            return f"HTTP {code} {HTTPStatus(code).phrase}"
+        return f"HTTP {code}"
+
+    if failure.message in {
+        "HTTP redirect loop detected",
+        "HTTP request timed out",
+        "Scan target is not a regular file",
+        "Scan target is not a text file",
+        "Failed to read source"
+    }:
+        return failure.message
+
+    return "Failed to scan source"
+
+
+def _failure_notification(failure: ScanFailure) -> dict[str, object]:
+    return {
+        "descriptor": {"id": failure.kind.value},
+        "level": "error",
+        "message": {"text": _safe_failure_message(failure)},
+        "properties": {
+            "label": _safe_failure_label(failure.label)
+        }
+    }
+
+
+def _invocation(result: ScanResult, exit_code: int) -> dict[str, object]:
+    return {
+        "executionSuccessful": result.complete,
+        "exitCode": exit_code,
+        "properties": {"scanStatus": result.status.value},
+        "toolExecutionNotifications": [
+            _failure_notification(failure)
+            for failure in result.failures
+        ]
+    }
+
+
 class SARIFReporter:
     @staticmethod
-    def export(findings: list[FindingView], output_file: str) -> None:
+    def export(
+        scan_result: ScanResult,
+        findings: list[FindingView],
+        output_file: str,
+        *,
+        exit_code: int
+    ) -> None:
         logger.info(f"Exporting results to {output_file}...")
 
         results = []
@@ -79,6 +152,7 @@ class SARIFReporter:
                         "version": __version__
                     }
                 },
+                "invocations": [_invocation(scan_result, exit_code)],
                 "results": results
             }]
         }
