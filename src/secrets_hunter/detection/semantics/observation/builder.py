@@ -283,7 +283,11 @@ def path_tokens(file_path: str, catalog: SemanticCatalog) -> tuple[str, ...]:
         else:
             parts.append(str(part))
 
-    return tokens_from_text(" ".join(parts or [file_path]), catalog)
+    return tokens_from_text(
+        " ".join(parts or [file_path]),
+        catalog,
+        deduplicate=False
+    )
 
 
 def neutral_identifier_tokens(
@@ -313,10 +317,15 @@ def unknown_identifier_tokens(
     )
 
 
-def tokens_from_text(text: str, catalog: SemanticCatalog) -> tuple[str, ...]:
+def tokens_from_text(
+    text: str,
+    catalog: SemanticCatalog,
+    *,
+    deduplicate: bool = True
+) -> tuple[str, ...]:
     tokens: list[str] = []
 
     for raw_token in TEXT_TOKEN_RE.findall(text or ""):
         tokens.extend(catalog.tokens_for_name(raw_token))
 
-    return tuple(dict.fromkeys(tokens))
+    return tuple(dict.fromkeys(tokens) if deduplicate else tokens)
