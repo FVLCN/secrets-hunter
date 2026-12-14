@@ -4,7 +4,7 @@
         "name": "secrets-hunter",
         "version": "0.9.0"
     },
-    "generated_at": "2026-12-14T00:56:02Z",
+    "generated_at": "2026-12-14T19:05:04Z",
     "case_data_sha256": "321e04e1dc3ff04628089ec6915a3f71afd69cfb1823c28d4635fff68f4b5854",
     "benchmark": {
         "case_count": 10,
@@ -4416,7 +4416,7 @@
                         "min": 0,
                         "max": 10
                     },
-                    "actual": 2
+                    "actual": 10
                 }
             },
             "mismatches": [],
@@ -4436,29 +4436,21 @@
                 "associated_name": "STRIPE_PUBLIC_KEY",
                 "severity": "INFO",
                 "decision": {
-                    "rule_id": "exact_value_rejection",
+                    "rule_id": "known_public_secret",
                     "phase": "structural",
                     "disposition": "reject",
-                    "confidence": 2,
-                    "reasoning": "Test placeholder"
+                    "confidence": 10,
+                    "reasoning": "Known public value (Stripe publishable keys are designed for client-side use)"
                 },
                 "semantic_analysis": {
                     "matched_signals": [
-                        {
-                            "concept_id": "placeholder_value",
-                            "display_name": "Placeholder value",
-                            "strength": "strong",
-                            "source": "rejection_pattern",
-                            "evidence": "test",
-                            "text": "Placeholder value      [strong] · Rejection pattern — test"
-                        },
                         {
                             "concept_id": "product_service_target",
                             "display_name": "Product service target",
                             "strength": "strong",
                             "source": "var_name",
                             "evidence": "stripe; provider: Stripe",
-                            "text": "Product service target [strong] · Name              — stripe; provider: Stripe",
+                            "text": "Product service target [strong] · Name           — stripe; provider: Stripe",
                             "provider_id": "stripe",
                             "provider_name": "Stripe",
                             "provider_kind": "product_service"
@@ -4469,7 +4461,7 @@
                             "strength": "strong",
                             "source": "var_name",
                             "evidence": "public_key",
-                            "text": "Public crypto artifact [strong] · Name              — public_key"
+                            "text": "Public crypto artifact [strong] · Name           — public_key"
                         },
                         {
                             "concept_id": "public_crypto_artifact",
@@ -4477,7 +4469,7 @@
                             "strength": "weak",
                             "source": "var_name",
                             "evidence": "public",
-                            "text": "Public crypto artifact [weak]   · Name              — public"
+                            "text": "Public crypto artifact [weak]   · Name           — public"
                         },
                         {
                             "concept_id": "test_fixture",
@@ -4485,7 +4477,7 @@
                             "strength": "strong",
                             "source": "file_extension",
                             "evidence": "example",
-                            "text": "Test fixture           [strong] · File extension    — example"
+                            "text": "Test fixture           [strong] · File extension — example"
                         },
                         {
                             "concept_id": "key_credential",
@@ -4493,7 +4485,7 @@
                             "strength": "weak",
                             "source": "var_name",
                             "evidence": "key",
-                            "text": "Key credential         [weak]   · Name              — key"
+                            "text": "Key credential         [weak]   · Name           — key"
                         }
                     ],
                     "model_signals": [
@@ -4517,6 +4509,28 @@
                                 "bits_per_character": 4.351823225551767,
                                 "threshold": 4.25,
                                 "entropy_family": "base64"
+                            }
+                        },
+                        {
+                            "name": "known_pattern_match",
+                            "display_name": "Known pattern match",
+                            "evidence": "Stripe Publishable Key",
+                            "text": "Known pattern match (Stripe Publishable Key)",
+                            "source": "finding_kind",
+                            "details": {
+                                "finding_kind": "stripe_publishable_key"
+                            }
+                        },
+                        {
+                            "name": "known_provider",
+                            "display_name": "Known provider",
+                            "evidence": "Stripe",
+                            "text": "Known provider (Stripe)",
+                            "source": "provider_pattern",
+                            "details": {
+                                "provider_id": "stripe",
+                                "provider_pattern_id": "stripe_publishable_key",
+                                "provider_pattern_classification": "public_credential"
                             }
                         }
                     ]
@@ -4772,10 +4786,10 @@
                         {
                             "name": "high_entropy",
                             "display_name": "High entropy in value",
-                            "evidence": "5.92 bits/char >= 4.25 base64 threshold",
-                            "text": "High entropy in value (5.92 bits/char >= 4.25 base64 threshold)",
+                            "evidence": "5.91 bits/char >= 4.25 base64 threshold",
+                            "text": "High entropy in value (5.91 bits/char >= 4.25 base64 threshold)",
                             "details": {
-                                "bits_per_character": 5.916083336267448,
+                                "bits_per_character": 5.907588404911739,
                                 "threshold": 4.25,
                                 "entropy_family": "base64"
                             }
