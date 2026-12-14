@@ -4,14 +4,14 @@
         "name": "secrets-hunter",
         "version": "0.9.0"
     },
-    "generated_at": "2026-12-13T23:46:04Z",
-    "case_data_sha256": "e329bbe4d4df4ba83f63fc831b3efbf5395add74053b744ceee3f9e46799998e",
+    "generated_at": "2026-12-14T00:56:02Z",
+    "case_data_sha256": "321e04e1dc3ff04628089ec6915a3f71afd69cfb1823c28d4635fff68f4b5854",
     "benchmark": {
         "case_count": 10,
-        "entry_count": 40,
+        "entry_count": 42,
         "passed": true,
-        "failing_expectations": 2,
-        "known_problem_failures": 2,
+        "failing_expectations": 4,
+        "known_problem_failures": 4,
         "unexpected_findings": 0
     },
     "cases": [
@@ -1581,6 +1581,104 @@
                 "associated_name": {
                     "status": "not_applicable",
                     "expected": "webhook_secret",
+                    "actual": null
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
+                "confidence": {
+                    "status": "not_applicable",
+                    "expected": {
+                        "min": 80,
+                        "max": 100
+                    },
+                    "actual": null
+                }
+            },
+            "mismatches": [
+                {
+                    "field": "disposition",
+                    "expected": "report",
+                    "actual": "no_finding"
+                }
+            ],
+            "finding": null
+        },
+        {
+            "case_id": "strong-secrets",
+            "entry_id": "api-key-base64-padding",
+            "title": "Base64 API key with trailing padding",
+            "known_problem": true,
+            "file": "src/config.py",
+            "line": 1,
+            "source_line": "api_key = \"rzG5lS6XuapFjxDNbvo=\"",
+            "expected": {
+                "disposition": "report",
+                "confidence_min": 80,
+                "confidence_max": 100,
+                "associated_name": "api_key"
+            },
+            "expectation_met": false,
+            "checks": {
+                "disposition": {
+                    "status": "not_met",
+                    "expected": "report",
+                    "actual": "no_finding"
+                },
+                "associated_name": {
+                    "status": "not_applicable",
+                    "expected": "api_key",
+                    "actual": null
+                },
+                "providers": {
+                    "status": "met",
+                    "expected": [],
+                    "actual": []
+                },
+                "confidence": {
+                    "status": "not_applicable",
+                    "expected": {
+                        "min": 80,
+                        "max": 100
+                    },
+                    "actual": null
+                }
+            },
+            "mismatches": [
+                {
+                    "field": "disposition",
+                    "expected": "report",
+                    "actual": "no_finding"
+                }
+            ],
+            "finding": null
+        },
+        {
+            "case_id": "strong-secrets",
+            "entry_id": "api-key-internal-equals",
+            "title": "API key containing an equals sign",
+            "known_problem": true,
+            "file": "src/config.py",
+            "line": 2,
+            "source_line": "api_key = \"cPLhkVsY1VUzgcIA=2t9sX3FlS2ZK6DU\"",
+            "expected": {
+                "disposition": "report",
+                "confidence_min": 80,
+                "confidence_max": 100,
+                "associated_name": "api_key"
+            },
+            "expectation_met": false,
+            "checks": {
+                "disposition": {
+                    "status": "not_met",
+                    "expected": "report",
+                    "actual": "no_finding"
+                },
+                "associated_name": {
+                    "status": "not_applicable",
+                    "expected": "api_key",
                     "actual": null
                 },
                 "providers": {
