@@ -24,6 +24,10 @@ class SemanticRuntime:
     _concept_policy: ConceptSecretPolicy
     _observation_builder: SemanticObservationBuilder
 
+    @property
+    def catalog(self) -> SemanticCatalog:
+        return self._concept_policy.catalog
+
     def analyze(self, item: SemanticInput) -> ConceptPolicyResult:
         observation = self._observation_builder.build(item)
         scores = self._concept_classifier.classify(observation)
