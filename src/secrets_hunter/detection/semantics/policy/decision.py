@@ -26,6 +26,9 @@ def strong_fixture_confidence_cap(
     outcome: RuleOutcome,
     cap: float,
 ) -> bool:
+    """Strong direct fixture evidence is present. The original decision
+    is either Report at any confidence or Review above the cap.
+    """
     return (
         groups.matched((ConceptId.TEST_FIXTURE,))
         and outcome.disposition is not Disposition.REJECT

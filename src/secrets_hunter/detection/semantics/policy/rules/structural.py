@@ -51,6 +51,10 @@ def _rejection_reasoning(context: DecisionContext) -> str:
     reasoning=_rejection_reasoning,
 )
 def exact_value_rejection(context: DecisionContext) -> bool:
+    """Strong direct evidence in the name or value identifies a placeholder.
+    The rule also matches malformed PEM blocks, public cryptographic material
+    and recognized non-secret structures such as Git commit references.
+    """
     rejection = context.observation.value_rejection
     return context.groups.matched(context.groups.value_rejections) or (
         rejection is not None and rejection.kind in {
@@ -68,6 +72,7 @@ def exact_value_rejection(context: DecisionContext) -> bool:
     reasoning=_rejection_reasoning,
 )
 def known_public_secret(context: DecisionContext) -> bool:
+    """The value matches a provider pattern for a public credential."""
     rejection = context.observation.value_rejection
     return rejection is not None and rejection.kind is RejectionKind.KNOWN_PUBLIC_SECRET
 
@@ -79,6 +84,7 @@ def known_public_secret(context: DecisionContext) -> bool:
     reasoning=_rejection_reasoning,
 )
 def known_provider_identifier(context: DecisionContext) -> bool:
+    """The value matches a provider pattern for a non-secret identifier."""
     rejection = context.observation.value_rejection
     return (
         rejection is not None

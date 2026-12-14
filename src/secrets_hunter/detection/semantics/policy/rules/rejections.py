@@ -17,6 +17,7 @@ rules = RuleSet(DecisionPhase.SEMANTIC)
     reasoning="value rejection classification without strong credential evidence",
 )
 def value_rejection_classification(context: DecisionContext) -> bool:
+    """Placeholder context is active without strong direct credential evidence."""
     return (
         context.has_value_rejection_context
         and not context.has_strong_direct_credential_evidence
@@ -29,6 +30,9 @@ def value_rejection_classification(context: DecisionContext) -> bool:
     reasoning="explicit public credential name",
 )
 def public_credential_name(context: DecisionContext) -> bool:
+    """The name contains a `public` token and does not end with an `id`
+    token. Strong direct credential evidence is present.
+    """
     return (
         context.has_name_token("public")
         and context.has_strong_direct_credential_evidence
@@ -41,6 +45,7 @@ def public_credential_name(context: DecisionContext) -> bool:
     reasoning="conflicting credential and non-secret context evidence",
 )
 def context_reject_with_credential(context: DecisionContext) -> bool:
+    """Credential context conflicts with artifact or identifier context."""
     return context.has_role_conflict
 
 
@@ -51,6 +56,10 @@ def context_reject_with_credential(context: DecisionContext) -> bool:
     reasoning="credential evidence with hash-shaped value",
 )
 def credential_with_hash_shape(context: DecisionContext) -> bool:
+    """The value looks like a hash or is a high-entropy hexadecimal string.
+    Strong direct credential evidence is present without fixture, artifact
+    or identifier context.
+    """
     rejection = context.observation.value_rejection
     has_hash_shape = (
         context.has_fact(FactId.HASH_SHAPED_VALUE)
@@ -75,6 +84,7 @@ def credential_with_hash_shape(context: DecisionContext) -> bool:
     reasoning="non-secret artifact evidence",
 )
 def artifact_classification(context: DecisionContext) -> bool:
+    """Artifact context is present without credential context."""
     return context.has_artifact_context and not context.has_credential_context
 
 
@@ -100,6 +110,10 @@ def _value_rejection_reasoning(context: DecisionContext) -> str:
     reasoning=_value_rejection_reasoning,
 )
 def value_rejection(context: DecisionContext) -> bool:
+    """The value has a recorded rejection reason and lacks strong secret
+    context. This excludes placeholders, malformed PEM blocks, recognized
+    non-secret structures and public cryptographic material.
+    """
     rejection = context.observation.value_rejection
     return (
         rejection is not None
@@ -120,6 +134,9 @@ def value_rejection(context: DecisionContext) -> bool:
     reasoning="matched value is ordinary text",
 )
 def english_text_value(context: DecisionContext) -> bool:
+    """The scanner classifies the value as English text and finds no
+    strong direct credential evidence.
+    """
     return (
         context.has_fact(FactId.ENGLISH_WORDS_IN_VALUE)
         and not context.has_strong_direct_credential_evidence
@@ -132,6 +149,9 @@ def english_text_value(context: DecisionContext) -> bool:
     reasoning="inferred identifier context with secret-target evidence",
 )
 def context_reject_with_target(context: DecisionContext) -> bool:
+    """The model infers identifier context without strong direct identifier
+    evidence. Target context is present without credential context.
+    """
     return (
         context.has_identifier_context
         and not context.has_explicit_identifier_context
@@ -146,6 +166,9 @@ def context_reject_with_target(context: DecisionContext) -> bool:
     reasoning="non-secret identifier context",
 )
 def context_reject(context: DecisionContext) -> bool:
+    """Identifier context is present without credential context. Either strong
+    direct identifier evidence is present or target context is absent.
+    """
     return (
         context.has_identifier_context
         and not context.has_credential_context
@@ -163,6 +186,11 @@ def context_reject(context: DecisionContext) -> bool:
     reasoning="weak name credential with direct name target",
 )
 def weak_name_credential_with_target(context: DecisionContext) -> bool:
+    """A high-entropy value is assigned to a name with strong direct target
+    evidence but only weak credential evidence. The name contains no ordinary
+    words or `public` token and does not end with an `id` token. There is no
+    strong direct evidence of an artifact, identifier or placeholder.
+    """
     has_ordinary_name_evidence = context.groups.matched_from_source(
         context.groups.ordinary,
         source=EvidenceSource.VAR_NAME,
@@ -194,6 +222,11 @@ def weak_name_credential_with_target(context: DecisionContext) -> bool:
     reasoning="assigned high-entropy value",
 )
 def weak_name_credential_with_hash_shape(context: DecisionContext) -> bool:
+    """A high-entropy value looks like a hash and is assigned to a name with
+    only weak credential evidence. The name contains no ordinary words or
+    `public` token and does not end with an `id` token. There is no strong
+    direct evidence of an artifact, identifier or placeholder.
+    """
     rejection = context.observation.value_rejection
     has_hash_shape = (
         context.has_fact(FactId.HASH_SHAPED_VALUE)

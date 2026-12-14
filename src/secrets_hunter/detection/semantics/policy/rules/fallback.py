@@ -13,6 +13,7 @@ rules = RuleSet(DecisionPhase.FALLBACK)
     reasoning="no actionable secret classification",
 )
 def default(context: DecisionContext) -> bool:
+    """No other decision rule matched."""
     return True
 
 

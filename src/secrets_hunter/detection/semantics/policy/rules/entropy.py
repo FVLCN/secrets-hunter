@@ -17,6 +17,7 @@ rules = RuleSet(DecisionPhase.SEMANTIC)
 def unassigned_high_entropy_with_secret_classification(
     context: DecisionContext,
 ) -> bool:
+    """An unassigned high-entropy value has credential or target context."""
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
         and context.has_fact(FactId.NO_ASSIGNMENT_CONTEXT)
@@ -31,6 +32,7 @@ def unassigned_high_entropy_with_secret_classification(
     reasoning="unassigned high-entropy value",
 )
 def unassigned_high_entropy(context: DecisionContext) -> bool:
+    """An unassigned high-entropy value has neither credential nor target context."""
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
         and context.has_fact(FactId.NO_ASSIGNMENT_CONTEXT)
@@ -44,6 +46,9 @@ def unassigned_high_entropy(context: DecisionContext) -> bool:
     reasoning="high-entropy value in ordinary identifier context",
 )
 def neutral_high_entropy_identifier(context: DecisionContext) -> bool:
+    """A high-entropy value has ordinary identifier context without strong
+    direct credential evidence.
+    """
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
         and not context.has_strong_direct_credential_evidence
@@ -57,6 +62,9 @@ def neutral_high_entropy_identifier(context: DecisionContext) -> bool:
     reasoning="high-entropy value in unknown identifier context",
 )
 def unknown_high_entropy_identifier(context: DecisionContext) -> bool:
+    """A high-entropy value is assigned to a name containing at least one
+    unrecognized token. There is no credential or target context.
+    """
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
         and context.has_fact(FactId.UNKNOWN_IDENTIFIER_CONTEXT)
@@ -75,6 +83,10 @@ def unknown_high_entropy_identifier(context: DecisionContext) -> bool:
     reasoning="high-entropy value assigned to a short name",
 )
 def high_entropy_short_assignment(context: DecisionContext) -> bool:
+    """A high-entropy value is assigned to a name with one or two
+    characters. There is no strong direct identifier evidence and
+    no credential or target context.
+    """
     return (
         context.has_fact(FactId.SHORT_ASSIGNMENT_NAME)
         and not context.has_explicit_identifier_context
@@ -88,6 +100,7 @@ def high_entropy_short_assignment(context: DecisionContext) -> bool:
     reasoning="assigned high-entropy value",
 )
 def high_entropy_assigned(context: DecisionContext) -> bool:
+    """An assigned high-entropy value has neither credential nor target context."""
     return (
         context.has_fact(FactId.HIGH_ENTROPY)
         and not context.has_fact(FactId.NO_ASSIGNMENT_CONTEXT)
