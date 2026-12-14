@@ -64,12 +64,12 @@ def truncate_generic_match(match_text: str) -> str:
 
 
 def truncate_match(match_text: str) -> str:
-    pem_result = truncate_pem_match(match_text)
+    truncated = truncate_pem_match(match_text)
 
-    if pem_result is not None:
-        return pem_result
+    if truncated is None:
+        truncated = truncate_generic_match(match_text)
 
-    return truncate_generic_match(match_text)
+    return truncated if len(truncated) < len(match_text) else match_text
 
 
 def present_findings(

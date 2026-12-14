@@ -17,6 +17,8 @@ class EvidenceSection(StrEnum):
 
 
 class ConsoleReporter(BaseConsoleReporter):
+    MAX_MATCH_CHARS = 120
+
     @staticmethod
     def _truncate(s: str | None, max_len: int) -> str:
         if not s:
@@ -80,7 +82,7 @@ class ConsoleReporter(BaseConsoleReporter):
 
         for i, f in enumerate(findings, 1):
             lines.append(f"[{i}] {f.title}")
-            match_str = ConsoleReporter._truncate(f.match, 120)
+            match_str = ConsoleReporter._truncate(f.match, ConsoleReporter.MAX_MATCH_CHARS)
             if match_str:
                 lines.append(f"    Value:      {match_str}")
 
