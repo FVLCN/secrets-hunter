@@ -22,7 +22,11 @@ from secrets_hunter.detection.patterns.values import (
     WHITESPACE_BYTES_RE,
 )
 from secrets_hunter.detection.semantics.observation.facts import FactId, make_fact
-from secrets_hunter.detection.source_languages import is_js_ts_source
+from secrets_hunter.detection.source_languages import (
+    JS_TS_EXTENSIONS_BY_LANGUAGE,
+    is_js_ts_source,
+    is_python_source,
+)
 from secrets_hunter.models.fact import Fact
 
 
@@ -183,7 +187,12 @@ def _tokenize_js(current: str) -> tuple[tuple[str | None, str, int], ...]:
 _cached_js_tokens = lru_cache(maxsize=256)(_tokenize_js)
 
 
-def _js_facts(current: str, value: str) -> dict[FactId, Fact]:
+def _js_facts(
+    lines: list[str],
+    line: int,
+    value: str
+) -> dict[FactId, Fact]:
+    current = lines[line - 1]
     tokens = (
         _cached_js_tokens(current)
         if len(current) <= _MAX_CACHED_JS_LINE_CHARS
@@ -265,6 +274,12 @@ def _js_facts(current: str, value: str) -> dict[FactId, Fact]:
     return facts
 
 
+HASH_CONTEXT_ANALYZERS = (
+    (("Python",), is_python_source, _python_facts),
+    (tuple(JS_TS_EXTENSIONS_BY_LANGUAGE), is_js_ts_source, _js_facts),
+)
+
+
 def value_context_facts(
     context: SourceContext | None,
     *,
@@ -318,10 +333,9 @@ def value_context_fact_records(
                 FactId.ACTION_REFERENCE_LITERAL,
                 f"{role} in uses: {match['action']}@…",
             )}
-    if file_path.endswith(".py"):
-        return _python_facts(lines, line, candidate_value)
-    if is_js_ts_source(file_path):
-        return _js_facts(current, candidate_value)
+    for _, matches, analyze in HASH_CONTEXT_ANALYZERS:
+        if matches(file_path):
+            return analyze(lines, line, candidate_value)
     if _is_authn_request(candidate_value):
         return {FactId.SAML_AUTHN_REQUEST_VALUE: _SAML_AUTHN_REQUEST_FACT}
 
