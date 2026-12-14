@@ -35,7 +35,7 @@ class DecisionContext:
         return (
             not self.has_fact(FactId.TERMINAL_IDENTIFIER_SUFFIX)
             and self.groups.active(
-                self.groups.credentials, self.policy.decision_thresholds.credential
+                self.groups.credentials, self.groups.gates.credential
             )
         )
 
@@ -49,7 +49,7 @@ class DecisionContext:
     @property
     def has_target_context(self) -> bool:
         return self.groups.active(
-            self.groups.targets, self.policy.decision_thresholds.target
+            self.groups.targets, self.groups.gates.target
         )
 
     @property
@@ -60,21 +60,19 @@ class DecisionContext:
         )
         return (
             self.groups.matched((ConceptId.PUBLIC_CRYPTO_ARTIFACT,))
-            or self.groups.active(
-                other_artifacts, self.policy.decision_thresholds.reject
-            )
+            or self.groups.active(other_artifacts, self.groups.gates.reject)
         )
 
     @property
     def has_value_rejection_context(self) -> bool:
         return self.groups.active(
-            self.groups.value_rejections, self.policy.decision_thresholds.reject
+            self.groups.value_rejections, self.groups.gates.reject
         )
 
     @property
     def has_identifier_context(self) -> bool:
         return self.groups.active(
-            self.groups.identifiers, self.policy.decision_thresholds.context_reject
+            self.groups.identifiers, self.groups.gates.identifier
         )
 
     @property
@@ -84,16 +82,14 @@ class DecisionContext:
     @property
     def has_fixture_context(self) -> bool:
         return self.groups.active(
-            (ConceptId.TEST_FIXTURE,), self.policy.decision_thresholds.reject
+            (ConceptId.TEST_FIXTURE,), self.groups.gates.fixture
         )
 
     @property
     def has_ordinary_context(self) -> bool:
         return (
             self.groups.matched(self.groups.ordinary, strong_only=False)
-            or self.groups.active(
-                self.groups.ordinary, self.policy.decision_thresholds.neutral_reject
-            )
+            or self.groups.active(self.groups.ordinary, self.groups.gates.ordinary)
         )
 
     @property

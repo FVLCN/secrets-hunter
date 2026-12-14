@@ -12,6 +12,7 @@ from secrets_hunter.detection.semantics.evidence_sources import EvidenceSource
 from secrets_hunter.immutability import frozen_mapping
 from secrets_hunter.models.semantic_analysis import DecisionGate
 
+from .gates import PolicyGates
 from .indexes import PolicyIndexes
 from .models import ConceptKeywordEvidence, ResolvedConcept
 
@@ -21,6 +22,7 @@ class PolicyConceptGroups:
     concepts: Mapping[ConceptId, ResolvedConcept]
     inferred_probabilities: Mapping[ConceptId, float]
     policy: SemanticPolicyConfig
+    gates: PolicyGates
     credentials: tuple[ConceptId, ...]
     targets: tuple[ConceptId, ...]
     artifacts: tuple[ConceptId, ...]
@@ -41,6 +43,8 @@ class PolicyConceptGroups:
         evidence_by_concept: Mapping[ConceptId, tuple[ConceptKeywordEvidence, ...]],
         indexes: PolicyIndexes,
         policy: SemanticPolicyConfig,
+        *,
+        gates: PolicyGates | None = None,
     ) -> Self:
         unknown = (
             set(concept_scores.probabilities) | set(evidence_by_concept)
@@ -101,10 +105,14 @@ class PolicyConceptGroups:
                     probability=probability,
                 )
 
+        if gates is None:
+            gates = PolicyGates.from_thresholds(policy.decision_thresholds)
+
         return cls(
             concepts=concepts,
             inferred_probabilities=inferred_probabilities,
             policy=policy,
+            gates=gates,
             credentials=credentials,
             targets=targets,
             artifacts=artifacts,
@@ -178,32 +186,13 @@ class PolicyConceptGroups:
             for concept_id in concept_ids
         ), default=0.0)
 
-    def decision_gate(self, concept_id: ConceptId) -> DecisionGate | None:
-        thresholds = self.policy.decision_thresholds
-        if concept_id in self.credentials:
-            return DecisionGate("credential context", thresholds.credential)
-        if concept_id in self.targets:
-            return DecisionGate("target context", thresholds.target)
-        if concept_id is ConceptId.PUBLIC_CRYPTO_ARTIFACT:
-            # This concept only enters the decision path through direct evidence.
-            return None
-        if concept_id in self.artifacts or concept_id in self.value_rejections:
-            return DecisionGate("reject context", thresholds.reject)
-        if concept_id in self.identifiers:
-            return DecisionGate("identifier context", thresholds.context_reject)
-        if concept_id in self.ordinary:
-            return DecisionGate("ordinary context", thresholds.neutral_reject)
-        if concept_id is ConceptId.TEST_FIXTURE:
-            return DecisionGate("fixture context", thresholds.reject)
-        return None
-
     def active(
         self,
         concept_ids: tuple[ConceptId, ...],
-        threshold: float,
+        gate: DecisionGate,
     ) -> bool:
-        inferred_probability = self.inferred_probability(concept_ids)
+        probability = self.inferred_probability(concept_ids)
         return (
             self.matched(concept_ids)
-            or (inferred_probability > 0 and inferred_probability >= threshold)
+            or (probability > 0 and gate.is_met(probability) is True)
         )

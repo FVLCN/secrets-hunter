@@ -5,6 +5,7 @@ from secrets_hunter.detection.semantics.observation.models import SemanticObserv
 from .concept_groups import PolicyConceptGroups
 from .decision import SecretDecisionPolicy
 from .evidence import EvidenceCollector
+from .gates import PolicyGates
 from .indexes import PolicyIndexes
 from .models import ConceptPolicyResult
 from .presentation import PolicyPresentation
@@ -33,6 +34,7 @@ class ConceptSecretPolicy:
             else report_limit
         )
         self.indexes = PolicyIndexes.from_catalog(catalog)
+        self.gates = PolicyGates.from_thresholds(self.policy.decision_thresholds)
         self.evidence = EvidenceCollector(catalog)
         self.providers = ProviderMatcher(catalog)
         self.decision = SecretDecisionPolicy(catalog)
@@ -58,6 +60,7 @@ class ConceptSecretPolicy:
             evidence_by_concept,
             self.indexes,
             self.policy,
+            gates=self.gates,
         )
         decision = self.decision.decide(
             observation,
@@ -69,7 +72,9 @@ class ConceptSecretPolicy:
             analysis=build_semantic_analysis_result(
                 concepts=reported_concepts,
                 decision_gates={
-                    concept.concept_id: groups.decision_gate(concept.concept_id)
+                    concept.concept_id: self.gates.for_concept(
+                        concept.concept_id, self.indexes
+                    )
                     for concept in reported_concepts
                     if concept.origin == "model"
                 },
