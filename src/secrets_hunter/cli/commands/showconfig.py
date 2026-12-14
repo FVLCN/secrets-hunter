@@ -1,4 +1,5 @@
 import argparse
+import sys
 
 from secrets_hunter.config import load_runtime_config
 from secrets_hunter.reporters.runtime_cfg_reporter import RuntimeConfigReporter
@@ -32,6 +33,11 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 
 def run(args: argparse.Namespace) -> int:
-    runtime_cfg = load_runtime_config(args.config)
+    try:
+        runtime_cfg = load_runtime_config(args.config)
+    except (OSError, ValueError) as error:
+        print(f"Could not load configuration: {error}", file=sys.stderr)
+        return 1
+
     RuntimeConfigReporter.pretty_runtime_cfg(runtime_cfg, args.sections)
     return 0

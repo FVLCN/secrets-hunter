@@ -1,5 +1,6 @@
 import argparse
 import logging
+import sys
 import time
 
 from secrets_hunter.application import ScanApplication
@@ -153,7 +154,11 @@ def run(args: argparse.Namespace) -> int:
     scan_options = create_scan_options(args)
     selection_options = create_finding_selection_options(args)
     presentation_options = create_finding_presentation_options(args)
-    runtime = load_application_runtime(args.config)
+    try:
+        runtime = load_application_runtime(args.config)
+    except (OSError, ValueError) as error:
+        print(f"Could not initialize scanner: {error}", file=sys.stderr)
+        return 1
 
     logging.basicConfig(
         level=args.log_level,
@@ -201,24 +206,30 @@ def run(args: argparse.Namespace) -> int:
         selected_findings,
         args.fail_on_findings
     )
-    if args.json_output:
-        JSONReporter.export(
-            prepared_scan.source_description,
-            result,
-            finding_views,
-            args.json_output,
-            elapsed_seconds=elapsed_seconds,
-            selection_options=selection_options,
-            presentation_options=presentation_options
-        )
-    elif args.sarif_output:
-        SARIFReporter.export(
-            result,
-            finding_views,
-            args.sarif_output,
-            exit_code=exit_code
-        )
-    else:
+    if not (args.json_output or args.sarif_output):
         ConsoleReporter.format_report(finding_views)
+        return exit_code
+
+    try:
+        if args.json_output:
+            JSONReporter.export(
+                prepared_scan.source_description,
+                result,
+                finding_views,
+                args.json_output,
+                elapsed_seconds=elapsed_seconds,
+                selection_options=selection_options,
+                presentation_options=presentation_options
+            )
+        else:
+            SARIFReporter.export(
+                result,
+                finding_views,
+                args.sarif_output,
+                exit_code=exit_code
+            )
+    except OSError as error:
+        print(f"Could not write report: {error}", file=sys.stderr)
+        return 1
 
     return exit_code
