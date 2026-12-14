@@ -1,7 +1,19 @@
+from enum import StrEnum
+
 from secrets_hunter.models import GitLocation, HttpLocation
 from secrets_hunter.reporters.console_base import BaseConsoleReporter
 from secrets_hunter.reporters.finding_view import FindingView
 from secrets_hunter.reporters.semantic_analysis_view import SemanticConceptView
+
+
+class EvidenceSection(StrEnum):
+    FACTS = "Facts"
+    MATCHED = "Matched"
+    MODEL_SIGNALS = "Model signals (Beta)"
+
+    @property
+    def header(self) -> str:
+        return f"{self.value}:"
 
 
 class ConsoleReporter(BaseConsoleReporter):
@@ -86,32 +98,27 @@ class ConsoleReporter(BaseConsoleReporter):
             semantic_analysis = f.semantic_analysis
 
             if semantic_analysis:
-                if semantic_analysis.facts:
-                    lines.append("    Facts:")
-                    lines.extend(
+                sections = {
+                    EvidenceSection.FACTS: [
                         f"      {fact.text}"
                         for fact in semantic_analysis.facts
-                    )
+                    ],
+                    EvidenceSection.MATCHED: [
+                        line
+                        for concept in semantic_analysis.concepts
+                        if concept.origin == "evidence"
+                        for line in ConsoleReporter._format_matched_concept(concept)
+                    ],
+                    EvidenceSection.MODEL_SIGNALS: [
+                        f"      {signal.text}"
+                        for signal in semantic_analysis.model_signals
+                    ],
+                }
 
-                matched = tuple(
-                    concept
-                    for concept in semantic_analysis.concepts
-                    if concept.origin == "evidence"
-                )
-                if matched:
-                    lines.append("    Matched:")
-                    for concept in matched:
-                        lines.extend(
-                            ConsoleReporter._format_matched_concept(concept)
-                        )
-
-                model_signals = semantic_analysis.model_signals
-                if model_signals:
-                    lines.append("    Model signals (Beta):")
-                    lines.extend(
-                        f"      {model_signal.text}"
-                        for model_signal in model_signals
-                    )
+                for section in EvidenceSection:
+                    if content := sections[section]:
+                        lines.append(f"    {section.header}")
+                        lines.extend(content)
 
             location = f.location
             if isinstance(location, GitLocation):
