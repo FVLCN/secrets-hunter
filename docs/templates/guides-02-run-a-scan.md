@@ -37,9 +37,13 @@ File scans report paths relative to the file’s parent directory. Directory sca
 
 ## Scan a domain
 
-A domain scan checks commonly exposed paths on a host you control and scans the text it receives. You can try it locally with the original `${walkthrough_path}` sample.
+A domain scan checks commonly exposed paths and scans the text it receives. Secrets Hunter follows redirects, including redirects to other hosts.
 
-From the project root, serve the directory in one terminal:
+> Only scan hosts you control or have permission to assess, including redirect destinations.
+
+You can try it locally with the original `${walkthrough_path}` sample.
+
+From the project root, start the server in one terminal. On Windows, substitute `py` or `python` for `${python_command}`.
 
 ```bash
 ${walkthrough_serve_command}
@@ -50,6 +54,8 @@ Leave the server running and open a second terminal. If you used a virtual envir
 ```bash
 ${walkthrough_domain_command}
 ```
+
+> Expect `404` messages in the server terminal. Secrets Hunter checks a predefined list of paths, and the example serves only the sample file.
 
 **Finding excerpt**
 
@@ -63,7 +69,7 @@ The finding identifies the URL that served the key and the line in the response.
 
 A working-tree scan can come back clean even when a credential is still in Git history. To try this in a scratch repository, start a branch from `${walkthrough_base}`, commit the sample file above, then remove the API key and commit again.
 
-> Git history scans check added lines in the selected non-merge commits. To check for credentials introduced during conflict resolution, run `${walkthrough_current_command}` from the repository root with the merge commit checked out.
+> Git history scans report findings on added lines in selected non-merge commits. To check for credentials introduced during conflict resolution, run `${walkthrough_current_command}` from the repository root with the merge commit checked out.
 
 From the scratch directory containing `${walkthrough_path}`, initialize the repository and commit the sample. Git uses your configured name and email for these commits.
 
@@ -105,7 +111,9 @@ ${walkthrough_branch_command}
 ${walkthrough_git_excerpt}
 ```
 
-The `Commit` field identifies the commit whose diff contains the matching line. In this example, that’s the commit that introduced the key. For a pull request, replace `${walkthrough_base}` with its base branch.
+The `Commit` field identifies the commit whose diff contains the matching line. In this example, that’s the commit that introduced the key.
+
+To scan a pull request, check out its branch and run the command from the repository root. Replace `${walkthrough_base}` with an up-to-date reference to the base branch, such as `origin/${walkthrough_base}`.
 
 | Task | Command |
 |---|---|

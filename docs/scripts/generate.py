@@ -2,116 +2,76 @@
 
 import argparse
 import re
-import shlex
 import sys
 import tomllib
+from functools import partial
 from pathlib import Path
 from string import Template
 from tempfile import TemporaryDirectory
-from urllib.parse import urlsplit
 
 
 DOCS = Path(__file__).resolve().parents[1]
 ROOT = DOCS.parent
 TEMPLATES = DOCS / "templates"
 PAGES = DOCS / "pages"
+GROUPS = ("guides", "reference", "appendices")
 FIXTURE = DOCS / "scripts" / "fixtures" / "same-value" / "config.py"
 
 # Use the scanner and the publisher's image naming from this checkout.
 sys.path[:0] = [str(ROOT / "src"), str(ROOT), str(ROOT / ".github" / "scripts")]
-from docker_tags import image_reference
-from docs.scripts.readme_examples import verify_ci_exit, verify_export, verify_reveal
+from docs.scripts.assignment_patterns import assignment_patterns_values
+from docs.scripts.cli_reference import cli_reference_values
+from docs.scripts.decision_rules import decision_rules_values
+from docs.scripts.decisions_and_confidence import decisions_and_confidence_values
+from docs.scripts.detection_examples import detection_examples
+from docs.scripts.detection_methods import detection_methods_values
+from docs.scripts.installation import installation_values
+from docs.scripts.provider_coverage import provider_coverage_values
+from docs.scripts.readme_examples import readme_values
 from docs.scripts.run_a_scan import walkthrough_values
-from docs.scripts.scan_examples import readme_source_examples
-from docs.scripts.scan_output import run_scan
-from secrets_hunter import cli
+from docs.scripts.scan_examples import build_scan_args, format_command, option_flag
+from secrets_hunter import cli, load_application_runtime
 from secrets_hunter.cli.commands import scan
-from secrets_hunter.cli.options import REPORT_FILE_EXTENSIONS
 from secrets_hunter.cli.source_adapters import filesystem
+from secrets_hunter.detection.semantics.catalog import load_semantic_catalog
+from secrets_hunter.reporters.console_reporter import EvidenceSection
 
 
-def option_flag(action: argparse.Action) -> str:
-    return next((flag for flag in action.option_strings if flag.startswith("--")), action.option_strings[0])
-
-
-def article_templates() -> list[tuple[int, str, Path]]:
+def article_templates() -> list[tuple[str, int, str, Path]]:
     articles = []
-    orders = set()
+    positions = set()
     slugs = set()
+
     for path in TEMPLATES.glob("*.md"):
         if path.name == "README.md":
             continue
-        match = re.fullmatch(r"(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)", path.stem)
-        if not match:
-            raise ValueError(f"Expected a numbered article such as 01-installation.md: {path.name}")
-        order, slug = int(match[1]), match[2]
-        if order in orders:
-            raise ValueError(f"Duplicate article number {order}: {path.name}")
+
+        match = re.fullmatch(
+            r"([a-z]+)-(\d+)-([a-z0-9]+(?:-[a-z0-9]+)*)",
+            path.stem,
+        )
+        if not match or match[1] not in GROUPS:
+            raise ValueError(
+                f"Expected <group>-<number>-<slug>.md: {path.name}"
+            )
+
+        group, order, slug = match[1], int(match[2]), match[3]
+
+        if (group, order) in positions:
+            raise ValueError(
+                f"Duplicate position {order} in {group}: {path.name}"
+            )
         if slug in slugs or slug == "contents":
             raise ValueError(f"Conflicting output filename: {slug}.md")
-        orders.add(order)
+
+        positions.add((group, order))
         slugs.add(slug)
-        articles.append((order, slug, path))
+        articles.append((group, order, slug, path))
+
     return sorted(articles)
 
 
-def installation_values(project, executable: str, version_flag: str, scan_args) -> dict[str, str]:
-    requirement = project["requires-python"]
-    minimum = re.fullmatch(r">=\s*(\d+(?:\.\d+)*)", requirement)
-    repository = project["urls"]["Repository"].rstrip("/").removesuffix(".git")
-    repository_path = urlsplit(repository).path.strip("/")
-    python = "python"
-    venv_dir = ".venv"
-    image = image_reference(repository_path)
-    docker_run = ["docker", "run", "--rm"]
-    docker_scan_target = "/scan"
-    docker_scan = shlex.join([image, *scan_args(filesystem.DIRECTORY_SOURCE, target=docker_scan_target)])
-    return dict(
-        python_requirement=f"{minimum[1]} or newer" if minimum else requirement,
-        install_command=shlex.join(["pip", "install", project["name"]]),
-        upgrade_command=shlex.join(["pip", "install", "--upgrade", project["name"]]),
-        clone_command=shlex.join(["git", "clone", f"{repository}.git"]),
-        checkout_command=shlex.join(["cd", Path(repository_path).name]),
-        create_venv_command=shlex.join([python, "-m", "venv", venv_dir]),
-        activate_venv_command=shlex.join(["source", f"{venv_dir}/bin/activate"]),
-        activate_venv_powershell_command=rf".\{venv_dir}\Scripts\Activate.ps1",
-        editable_install_command=shlex.join([python, "-m", "pip", "install", "-e", "."]),
-        version_command=shlex.join([executable, version_flag]),
-        docker_pull_command=shlex.join(["docker", "pull", image]),
-        docker_version_command=shlex.join([*docker_run, image, version_flag]),
-        docker_scan_target=docker_scan_target,
-        docker_scan_command=f'{shlex.join(docker_run)} -v "$PWD:{docker_scan_target}:ro" {docker_scan}',
-    )
-
-
-def command_rows(sample, masked_findings, actions, current_args, scan_args, command) -> str:
-    examples = [("Scan the current directory", current_args)]
-    source_examples = readme_source_examples(sample.name)
-    for source in actions["source"].choices:
-        if source not in source_examples:
-            raise ValueError(f"Missing README example for scan source {source!r}")
-        task, options = source_examples[source]
-        examples.append((task, scan_args(source, **options)))
-
-    reveal_args = [*current_args, option_flag(actions["reveal_findings"])]
-    matches = verify_reveal(sample, reveal_args, masked_findings)
-    examples.append(("Reveal matched values", reveal_args))
-
-    for dest, extension in REPORT_FILE_EXTENSIONS.items():
-        filename = f"results.{extension}"
-        args = [*current_args, option_flag(actions[dest]), filename]
-        verify_export(sample, args, filename, matches)
-        examples.append((f"Save a {extension.upper()} report", args))
-
-    threshold = 75
-    ci_args = [*current_args, option_flag(actions["min_confidence"]), str(threshold),
-               option_flag(actions["fail_on_findings"])]
-    verify_ci_exit(sample, ci_args, threshold)
-    examples.append((f"Fail CI on non-rejected findings with confidence of {threshold} or higher", ci_args))
-    return "\n".join(f"| {task} | `{command(args)}` |" for task, args in examples)
-
-
-def template_values(required: set[str]) -> dict[str, str]:
+def template_values(required: set[str], cli_keys: set[str] | None) -> dict[str, str]:
     with (ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)["project"]
     entry_point = f"{cli.__name__}:{cli.main.__name__}"
@@ -126,44 +86,63 @@ def template_values(required: set[str]) -> dict[str, str]:
     actions = {action.dest: action for action in parser._actions}
     source_action = actions["source"]
 
-    def command(args: list[str]) -> str:
-        return shlex.join([executable, *args])
-
-    def scan_args(source: str, **options: str) -> list[str]:
-        args = [scan.NAME, option_flag(source_action), source]
-        for dest, value in options.items():
-            args.extend([option_flag(actions[dest]), value])
-        return args
-
+    command = partial(format_command, executable)
+    scan_args = partial(build_scan_args, actions)
     current_args = [scan.NAME]
-    documents_default = bool(required & {"command_rows", "walkthrough_current_command"})
+    documents_default = bool(required & {"command_rows", "walkthrough_current_command", "cli_default_commands"})
     if documents_default and source_action.default != filesystem.DIRECTORY_SOURCE:
         raise ValueError(
             f"The docs describe a directory scan by default. The CLI defaults to {source_action.default!r}."
         )
-    demo_args = scan_args(filesystem.FILE_SOURCE, target=FIXTURE.name)
     values = dict(
         package_name=project["name"],
-        filename=FIXTURE.name,
-        demo_command=command(demo_args),
         docs_url=project["urls"]["Documentation"],
         benchmark=project["urls"]["Benchmark"],
     )
+    values.update({
+        f"console_{section.name.lower()}": section.value
+        for section in EvidenceSection
+    })
     values.update(installation_values(project, executable, option_flag(version_action), scan_args))
-    if required.intersection({"demo_source", "demo_findings", "command_rows"}):
-        source = FIXTURE.read_text(encoding="utf-8")
-        values["demo_source"] = source.rstrip("\n")
-        if required.intersection({"demo_findings", "command_rows"}):
-            with TemporaryDirectory() as workdir:
-                sample = Path(workdir) / FIXTURE.name
-                sample.write_text(source, encoding="utf-8")
-                masked = run_scan(sample.parent, demo_args)
-                values["demo_findings"] = "".join(masked)
-                if "command_rows" in required:
-                    values["command_rows"] = command_rows(sample, masked, actions,
-                                                          current_args, scan_args, command)
-    if any(key.startswith("walkthrough_") for key in required):
-        values.update(walkthrough_values(scan_args, command, current_args))
+    values.update(readme_values(required, FIXTURE, actions, current_args, scan_args, command))
+    if cli_keys is not None or any(key.startswith("cli_") for key in required):
+        values.update(cli_reference_values(
+            root_parser, subcommands, actions, command, scan_args,
+            required=required, cli_keys=cli_keys,
+        ))
+    walkthrough = any(key.startswith("walkthrough_") for key in required)
+    methods = any(key.startswith("methods_") for key in required)
+    decisions = any(key.startswith("decisions_") for key in required)
+    if walkthrough or methods or decisions:
+        from benchmark.fixtures import load_cases_by_id
+
+        cases = load_cases_by_id()
+    else:
+        cases = {}
+
+    if walkthrough:
+        values.update(walkthrough_values(scan_args, command, current_args, cases))
+    if any(key.startswith("assignments_") for key in required):
+        values.update(assignment_patterns_values())
+    coverage = any(key.startswith("coverage_") for key in required)
+    rules = any(key.startswith("rules_") for key in required)
+    examples_needed = methods or decisions or any(key.startswith("detection_") for key in required)
+    if not (coverage or rules or examples_needed):
+        return values
+
+    runtime = load_application_runtime() if examples_needed else None
+    catalog = runtime.semantics.catalog if runtime is not None else load_semantic_catalog()
+    if coverage:
+        values.update(provider_coverage_values(catalog))
+    if rules:
+        values.update(decision_rules_values(catalog))
+    if runtime is not None:
+        with detection_examples(scan_args, command, runtime, cases) as examples:
+            values.update(examples.shared_values())
+            if methods:
+                values.update(detection_methods_values(examples))
+            if decisions:
+                values.update(decisions_and_confidence_values(examples, FIXTURE))
     return values
 
 
@@ -173,32 +152,55 @@ class UnknownPreviewPage(ValueError):
 
 def render_outputs(preview: str | None = None) -> dict[Path, str]:
     articles = article_templates()
-    templates = {ROOT / "README.md": Template((TEMPLATES / "README.md").read_text(encoding="utf-8"))}
-    contents = []
-    for order, slug, path in articles:
-        markdown = path.read_text(encoding="utf-8")
-        heading = markdown.lstrip().partition("\n")[0]
-        if not heading.startswith("# ") or not heading[2:].strip():
-            raise ValueError(f"{path.name} must begin with a level-one Markdown heading")
-        filename = f"{slug}.md"
-        templates[PAGES / filename] = Template(markdown)
-        contents.append(f"{order}. [{heading[2:].strip()}]({filename})\n")
-    templates[PAGES / "CONTENTS.md"] = Template("".join(contents))
     if preview is not None:
-        choices = [path.stem for path in templates]
+        choices = ["README", *(slug for _, _, slug, _ in articles), "CONTENTS"]
         if preview not in choices:
             raise UnknownPreviewPage(f"unknown page {preview!r}; choose from {', '.join(choices)}")
-        templates = {p: t for p, t in templates.items() if p.stem == preview}
 
-    required = {
-        key
-        for template in templates.values()
-        for key in template.get_identifiers()
+    templates = {}
+    if preview in (None, "README"):
+        templates[ROOT / "README.md"] = Template((TEMPLATES / "README.md").read_text(encoding="utf-8"))
+
+    include_contents = preview in (None, "CONTENTS")
+    contents = {group: [] for group in GROUPS}
+    for group, order, slug, path in articles:
+        if not include_contents and preview != slug:
+            continue
+        markdown = path.read_text(encoding="utf-8")
+        heading = markdown.lstrip().partition("\n")[0]
+
+        if not heading.startswith("# ") or not heading[2:].strip():
+            raise ValueError(
+                f"{path.name} must begin with a level-one Markdown heading"
+            )
+
+        filename = f"{slug}.md"
+        if preview != "CONTENTS":
+            templates[PAGES / filename] = Template(markdown)
+        if include_contents:
+            contents[group].append(f"{order}. [{heading[2:].strip()}]({filename})\n")
+
+    if include_contents:
+        sections = [
+            f"## {group.capitalize()}\n\n" + "".join(links)
+            for group, links in contents.items()
+            if links
+        ]
+        templates[PAGES / "CONTENTS.md"] = Template("\n".join(sections))
+
+    keys_by_page = {
+        path: set(template.get_identifiers())
+        for path, template in templates.items()
     }
+    required = set().union(*keys_by_page.values())
+    cli_page = PAGES / "cli-reference.md"
+    cli_keys = keys_by_page.get(cli_page)
+    if preview is None and cli_keys is None:
+        raise ValueError(f"Missing CLI Reference template for {cli_page.name}")
     values = {}
-    if required:
-        values = template_values(required)
-        for _, slug, _ in articles:
+    if required or cli_keys is not None:
+        values = template_values(required, cli_keys)
+        for _, _, slug, _ in articles:
             values[f"page_{slug.replace('-', '_')}_url"] = f"{values['docs_url'].rstrip('/')}/{slug}/"
     outputs = {}
     for path, template in templates.items():

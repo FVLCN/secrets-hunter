@@ -1,4 +1,4 @@
-"""Verify the README's output examples against the same fixture as Quick Start."""
+"""Build and verify the README's Quick Start and scan command examples."""
 
 import ast
 import json
@@ -6,14 +6,15 @@ from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from docs.scripts.scan_output import finding_field_line, run_scan, run_scan_command
+from docs.scripts.scan_examples import (
+    BASE_BRANCH, BRANCH_REVSET, CI_THRESHOLD, EXAMPLE_DIRECTORY,
+    confidence_example, export_examples, option_flag,
+)
+from docs.scripts.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
-from secrets_hunter.models import Disposition
+from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
+from secrets_hunter.models import Disposition, ScanStatus
 from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
-
-
-def field_value(finding: str, label: str) -> str:
-    return finding_field_line(finding, label).partition(":")[2].strip()
 
 
 def verify_reveal(sample: Path, args: list[str], masked: list[str]) -> list[tuple[int, str]]:
@@ -39,7 +40,9 @@ def verify_reveal(sample: Path, args: list[str], masked: list[str]) -> list[tupl
     return matches
 
 
-def verify_export(sample: Path, args: list[str], filename: str, matches: list[tuple[int, str]]) -> None:
+def verify_export(
+    sample: Path, args: list[str], filename: str, dest: str, matches: list[tuple[int, str]]
+) -> None:
     with TemporaryDirectory() as workdir:
         directory = Path(workdir)
         copyfile(sample, directory / sample.name)
@@ -51,13 +54,13 @@ def verify_export(sample: Path, args: list[str], filename: str, matches: list[tu
     report = json.loads(raw)
     records = []
     try:
-        if filename.endswith(".json"):
-            if report["reporting"]["findings_revealed"] or report["scan"]["status"] != "complete":
+        if dest == "json_output":
+            if report["reporting"]["findings_revealed"] or report["scan"]["status"] != ScanStatus.COMPLETE:
                 raise ValueError(f"{filename} should contain a complete, masked scan")
             for finding in report["findings"]:
                 location = finding["location"]
                 records.append((location["path"], location["line"], finding["match"], finding["context"]))
-        elif filename.endswith(".sarif"):
+        elif dest == "sarif_output":
             for run in report["runs"]:
                 for result in run["results"]:
                     match = result["properties"]["match"]
@@ -87,3 +90,65 @@ def verify_ci_exit(sample: Path, args: list[str], threshold: int) -> None:
         raise ValueError("The CI example needs a qualifying non-rejected finding")
     with TemporaryDirectory() as empty_dir:
         run_scan(Path(empty_dir), args, expect_clean=True)
+
+
+def readme_source_examples(filename: str) -> dict[str, tuple[str, dict[str, str]]]:
+    return {
+        filesystem.FILE_SOURCE: ("Scan a file", {"target": filename}),
+        filesystem.DIRECTORY_SOURCE: ("Scan a directory", {"target": EXAMPLE_DIRECTORY}),
+        git_history.GIT_SOURCE: (
+            f"Scan added lines in non-merge commits on your branch since it diverged from `{BASE_BRANCH}`",
+            {"git_revset": BRANCH_REVSET},
+        ),
+        domain.DOMAIN_SOURCE: ("Check a domain you control", {"target": "https://example.test"}),
+    }
+
+
+def command_rows(sample, masked_findings, actions, current_args, scan_args, command) -> str:
+    examples = [("Scan the current directory", current_args)]
+    source_examples = readme_source_examples(sample.name)
+    for source in actions["source"].choices:
+        if source not in source_examples:
+            raise ValueError(f"Missing README example for scan source {source!r}")
+        task, options = source_examples[source]
+        examples.append((task, scan_args(source, **options)))
+
+    reveal_args = [*current_args, option_flag(actions["reveal_findings"])]
+    matches = verify_reveal(sample, reveal_args, masked_findings)
+    examples.append((
+        "Reveal matched values, surrounding context and sensitive evidence",
+        reveal_args,
+    ))
+
+    for dest, export in export_examples(actions).items():
+        args = export.args(current_args)
+        verify_export(sample, args, export.filename(), dest, matches)
+        examples.append((f"Save a {export.extension.upper()} report", args))
+
+    ci_args = confidence_example(actions, fail=True)
+    verify_ci_exit(sample, ci_args, CI_THRESHOLD)
+    examples.append((f"Fail CI on non-rejected findings with confidence of {CI_THRESHOLD} or higher", ci_args))
+    return "\n".join(f"| {task} | `{command(args)}` |" for task, args in examples)
+
+
+def readme_values(
+    required: set[str], fixture: Path, actions, current_args, scan_args, command
+) -> dict[str, str]:
+    demo_args = scan_args(filesystem.FILE_SOURCE, target=fixture.name)
+    values = {"filename": fixture.name, "demo_command": command(demo_args)}
+    if required.isdisjoint({"demo_source", "demo_findings", "command_rows"}):
+        return values
+
+    source = fixture.read_text(encoding="utf-8")
+    values["demo_source"] = source.rstrip("\n")
+    if required.intersection({"demo_findings", "command_rows"}):
+        with TemporaryDirectory() as workdir:
+            sample = Path(workdir) / fixture.name
+            sample.write_text(source, encoding="utf-8")
+            masked = run_scan(sample.parent, demo_args)
+            values["demo_findings"] = "".join(masked)
+            if "command_rows" in required:
+                values["command_rows"] = command_rows(
+                    sample, masked, actions, current_args, scan_args, command
+                )
+    return values

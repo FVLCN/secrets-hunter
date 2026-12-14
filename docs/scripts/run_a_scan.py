@@ -8,8 +8,8 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from docs.scripts.scan_examples import BASE_BRANCH, BRANCH_REVSET, EXAMPLE_DIRECTORY
-from docs.scripts.scan_output import example_environment, finding_excerpt, run_scan
+from docs.scripts.scan_examples import BASE_BRANCH, BRANCH_REVSET, EXAMPLE_DIRECTORY, PYTHON_COMMAND
+from docs.scripts.scan_output import example_environment, excerpt, run_scan
 from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
 
 
@@ -49,9 +49,9 @@ def git_history_example(repo, relative_path, current_args, capture):
 
     log_args = ["log", "--oneline", "--reverse", BRANCH_REVSET]
     run_scan(repo, current_args, expect_clean=True)
-    findings = capture("branch", git_history.GIT_SOURCE, git_revset=BRANCH_REVSET)
-    excerpt = finding_excerpt(findings, "Commit:", number=1)
-    if not any(line.split() == ["Commit:", introduced] for line in excerpt.splitlines()):
+    block, = capture("branch", git_history.GIT_SOURCE, git_revset=BRANCH_REVSET)
+    git_excerpt = excerpt(block, "Commit:")
+    if not any(line.split() == ["Commit:", introduced] for line in git_excerpt.splitlines()):
         raise ValueError("Git scan did not identify the commit that introduced the sample key")
     capture("single_commit", git_history.GIT_SOURCE, git_revset="HEAD~1^!")
     limit = "20"
@@ -64,7 +64,7 @@ def git_history_example(repo, relative_path, current_args, capture):
         "git_removal_commands": removal_commands,
         "git_log_command": shlex.join(["git", *log_args]),
         "git_log": git(*log_args),
-        "git_excerpt": excerpt,
+        "git_excerpt": git_excerpt,
     }
 
 
@@ -77,23 +77,26 @@ def domain_example(repo, relative_path, capture):
     host = "127.0.0.1"
     port = 8765
     directory = Path(relative_path).parent
-    serve_args = ["python", "-m", "http.server", str(port), "--bind", host, "--directory", directory.as_posix()]
+    serve_args = [
+        PYTHON_COMMAND, "-m", "http.server", str(port),
+        "--bind", host, "--directory", directory.as_posix(),
+    ]
     handler = partial(QuietFileHandler, directory=str(repo / directory))
     with ThreadingHTTPServer((host, port), handler) as server:
         thread = Thread(target=server.serve_forever, daemon=True)
         thread.start()
         try:
-            findings = capture("domain", domain.DOMAIN_SOURCE, target=f"http://{host}:{server.server_port}")
+            block, = capture("domain", domain.DOMAIN_SOURCE, target=f"http://{host}:{server.server_port}")
         finally:
             server.shutdown()
             thread.join()
-    return {"serve_command": shlex.join(serve_args), "http_excerpt": finding_excerpt(findings, "URL:", number=1)}
+    return {"serve_command": shlex.join(serve_args), "http_excerpt": excerpt(block, "URL:")}
 
 
-def walkthrough_values(scan_args, command, current_args) -> dict[str, str]:
+def walkthrough_values(scan_args, command, current_args, cases) -> dict[str, str]:
     from benchmark.fixtures import load_docs_theme_api_key
 
-    entry, body = load_docs_theme_api_key()
+    entry, body = load_docs_theme_api_key(cases)
     relative_path = f"{EXAMPLE_DIRECTORY}/{Path(entry.file).name}"
     values = {"path": relative_path, "source": body.rstrip("\n"), "current_command": command(current_args)}
     with TemporaryDirectory() as workdir:

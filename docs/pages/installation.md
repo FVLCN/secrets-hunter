@@ -2,31 +2,33 @@
 
 Choose PyPI for the published release, a source checkout for development, or Docker to run the scanner in a container.
 
-Git history scans require Git on your PATH.
+For Git history scans outside Docker, make sure Git is on your `PATH`.
+
+The examples use `python3` on macOS and Linux. On Windows, substitute `py` or `python`. Make sure your interpreter is Python 3.12 or newer.
 
 ## From PyPI
 
-Use Python 3.12 or newer. Install Secrets Hunter in your Python environment and check the installed version.
+Install Secrets Hunter in your Python environment and check the installed version.
 
 ```bash
-pip install secrets-hunter
+python3 -m pip install secrets-hunter
 secrets-hunter --version
 ```
 
 To upgrade an existing installation to the latest release, run:
 
 ```bash
-pip install --upgrade secrets-hunter
+python3 -m pip install --upgrade secrets-hunter
 ```
 
 ## From source
 
-Clone the repository and create a virtual environment with Python 3.12 or newer.
+Clone the repository and create a virtual environment.
 
 ```bash
 git clone https://github.com/FVLCN/secrets-hunter.git
 cd secrets-hunter
-python -m venv .venv
+python3 -m venv .venv
 ```
 
 Activate the environment on macOS or Linux.
@@ -60,5 +62,5 @@ docker run --rm ghcr.io/fvlcn/secrets-hunter:latest --version
 To scan the current directory, mount it read-only at `/scan` inside the container.
 
 ```bash
-docker run --rm -v "$PWD:/scan:ro" ghcr.io/fvlcn/secrets-hunter:latest scan --source directory --target /scan
+docker run --rm -v "${PWD}:/scan:ro" ghcr.io/fvlcn/secrets-hunter:latest scan --source directory --target /scan
 ```

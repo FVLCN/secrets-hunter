@@ -2,11 +2,13 @@
 
 Choose PyPI for the published release, a source checkout for development, or Docker to run the scanner in a container.
 
-Git history scans require Git on your PATH.
+For Git history scans outside Docker, make sure Git is on your `PATH`.
+
+The examples use `${python_command}` on macOS and Linux. On Windows, substitute `py` or `python`. Make sure your interpreter is Python ${python_requirement}.
 
 ## From PyPI
 
-Use Python ${python_requirement}. Install Secrets Hunter in your Python environment and check the installed version.
+Install Secrets Hunter in your Python environment and check the installed version.
 
 ```bash
 ${install_command}
@@ -21,7 +23,7 @@ ${upgrade_command}
 
 ## From source
 
-Clone the repository and create a virtual environment with Python ${python_requirement}.
+Clone the repository and create a virtual environment.
 
 ```bash
 ${clone_command}

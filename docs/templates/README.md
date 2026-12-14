@@ -1,7 +1,7 @@
 # Secrets Hunter
 
-[![PyPI](badges/pypi.svg)](https://pypi.org/project/${package_name}/)
-[![Python](badges/python.svg)](https://python.org/)
+[![PyPI](${badges_url}/pypi.svg)](https://pypi.org/project/${package_name}/)
+[![Python](${badges_url}/python.svg)](https://python.org/)
 
 **Secrets Hunter** is a context-aware, language-agnostic secrets scanner with no third-party Python dependencies. It scans local files and directories, searches Git history for secrets introduced in commits, and checks commonly exposed paths on a domain for leaked credentials.
 
@@ -13,7 +13,7 @@ Secrets Hunter uses surrounding context to evaluate whether a value is likely to
 
 ## Installation
 
-> Requires Python ${python_requirement}. Git history scans require Git.
+> PyPI and source installations require Python ${python_requirement}. Git history scans also require Git. The Docker image includes both.
 
 Secrets Hunter can be installed via PyPI, from source, or using Docker. For a quick start, install directly from PyPI:
 
@@ -39,7 +39,7 @@ ${demo_command}
 
 **Findings**
 
-Compare the `Decision` and `Matched` lines to see how the variable name affects each finding.
+Compare the `Decision` lines and the evidence under `${console_matched}`. Secrets Hunter shows rejected findings by default so you can inspect its reasoning.
 
 ```text
 ${demo_findings}
@@ -49,7 +49,7 @@ Matched values and surrounding source are masked by default.
 
 ## Scan your project
 
-Secrets Hunter scans the current directory by default, with options to choose another target, export findings, or fail a CI build.
+Secrets Hunter scans the current directory by default. For repository-wide Git history scans, run the command from the repository root.
 
 | Task | Command |
 |---|---|

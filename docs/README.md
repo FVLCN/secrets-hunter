@@ -15,6 +15,8 @@ Use `--preview` alone for the project README or `--preview CONTENTS` for the ind
 
 ## Adding a page
 
-Name the template `NN-<article-slug>.md`, using an unused number and a unique slug. Start it with `# <Article title>`. The number sets the article’s order in the index, the title becomes its link text, and the generated filename is `<article-slug>.md`.
+Name the template `<group>-<number>-<article-slug>.md`. Use two digits for consistency, as in `guides-05-example.md`. Choose an existing group from `GROUPS` in `scripts/generate.py`, an unused number within that group and a globally unique slug.
+
+Start the template with `# <Article title>`. The title supplies the link text in [CONTENTS.md](pages/CONTENTS.md) and the generated filename is `<article-slug>.md`.
 
 Use template values such as `${install_command}` for CLI examples. For article links, `article-slug` becomes `${page_article_slug_url}`. Replace hyphens with underscores. Write `$$` for a literal dollar sign.

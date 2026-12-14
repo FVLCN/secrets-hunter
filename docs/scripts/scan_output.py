@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from secrets_hunter import cli
+from secrets_hunter.reporters.console_reporter import EvidenceSection
 
 
 def example_environment() -> dict[str, str]:
@@ -30,7 +31,7 @@ def example_environment() -> dict[str, str]:
 
 
 def run_scan_command(
-    directory: Path, args: list[str], *, expected_exit: int = 0
+    directory: Path, args: list[str], *, expected_exit: int | tuple[int, ...] = 0
 ) -> subprocess.CompletedProcess[str]:
     source_dir = Path(__file__).resolve().parents[2] / "src"
     result = subprocess.run(
@@ -40,10 +41,17 @@ def run_scan_command(
         capture_output=True,
         encoding="utf-8",
     )
-    if result.returncode != expected_exit:
+    allowed = (expected_exit,) if isinstance(expected_exit, int) else expected_exit
+    if result.returncode not in allowed:
         raise ValueError(f"{shlex.join(args)} exited with {result.returncode}, expected {expected_exit}\n"
                          f"{result.stderr.strip()}")
     return result
+
+
+def split_findings(stdout: str) -> list[str]:
+    report = re.sub(r"\n-+\Z", "", stdout.rstrip("\n"))
+    # Discard the banner and keep each numbered header with its own console lines.
+    return re.split(r"(?=^\[\d+\] )", report, flags=re.MULTILINE)[1:]
 
 
 def run_scan(
@@ -51,9 +59,7 @@ def run_scan(
 ) -> list[str]:
     """Return numbered finding blocks that join to reproduce the full findings text."""
     result = run_scan_command(directory, args, expected_exit=expected_exit)
-    report = re.sub(r"\n-+\Z", "", result.stdout.rstrip("\n"))
-    # Discard the banner and keep each numbered header with its own console lines.
-    findings = re.split(r"(?=^\[\d+\] )", report, flags=re.MULTILINE)[1:]
+    findings = split_findings(result.stdout)
     if expect_clean:
         if findings or "No candidates found" not in result.stderr:
             raise ValueError(f"{shlex.join(args)} should have no candidates")
@@ -62,19 +68,43 @@ def run_scan(
     return findings
 
 
-def finding_field_line(finding: str, label: str) -> str:
+def field_value(finding: str, label: str) -> str:
+    prefix = f"    {label}"
     for line in finding.splitlines():
-        if line.startswith(f"    {label}"):
-            return line
+        if line.startswith(prefix):
+            return line.removeprefix(prefix).strip()
     raise ValueError(f"Missing {label} in {finding.splitlines()[0]}")
 
 
-def finding_excerpt(findings: list[str], location_label: str, *, number: int) -> str:
-    """Copy excerpt lines from the finding with the given one-based number."""
-    if not 1 <= number <= len(findings):
-        raise ValueError(f"Requested finding {number} from a scan with {len(findings)} findings")
-    finding = findings[number - 1]
-    excerpt = [finding.splitlines()[0]]
-    for field in ("Confidence:", "Decision:", location_label):
-        excerpt.append(finding_field_line(finding, field))
-    return "\n".join(excerpt)
+def finding_section(finding: str, label: str, *, indent: int = 4) -> str:
+    """Copy a console field and any indented lines that belong to it."""
+    prefix = " " * indent
+    lines = iter(finding.splitlines())
+    for line in lines:
+        if line.startswith(prefix + label):
+            section = [line]
+            for detail in lines:
+                if not detail.startswith(prefix + "  "):
+                    break
+                section.append(detail)
+            return "\n".join(section)
+    raise ValueError(f"Missing {label} in {finding.splitlines()[0]}")
+
+
+def matched_concept(finding: str, concept_id: str) -> str:
+    """Copy just one directly matched concept and its evidence."""
+    matched = finding_section(finding, EvidenceSection.MATCHED.header)
+    return finding_section(matched, f"{concept_id} [", indent=6)
+
+
+def excerpt(block: str, *sections: str) -> str:
+    fields = ("Confidence:", "Decision:", *sections)
+    return "\n".join([block.splitlines()[0], *(finding_section(block, label) for label in fields)])
+
+
+def evidence_excerpt(block: str, *sections: EvidenceSection) -> str:
+    """Include the requested evidence sections in console order, defaulting to all."""
+    return excerpt(
+        block,
+        *(section.header for section in EvidenceSection if not sections or section in sections),
+    )

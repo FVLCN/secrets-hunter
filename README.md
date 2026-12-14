@@ -1,7 +1,7 @@
 # Secrets Hunter
 
-[![PyPI](badges/pypi.svg)](https://pypi.org/project/secrets-hunter/)
-[![Python](badges/python.svg)](https://python.org/)
+[![PyPI](https://raw.githubusercontent.com/FVLCN/secrets-hunter/main/badges/pypi.svg)](https://pypi.org/project/secrets-hunter/)
+[![Python](https://raw.githubusercontent.com/FVLCN/secrets-hunter/main/badges/python.svg)](https://python.org/)
 
 **Secrets Hunter** is a context-aware, language-agnostic secrets scanner with no third-party Python dependencies. It scans local files and directories, searches Git history for secrets introduced in commits, and checks commonly exposed paths on a domain for leaked credentials.
 
@@ -13,12 +13,12 @@ Secrets Hunter uses surrounding context to evaluate whether a value is likely to
 
 ## Installation
 
-> Requires Python 3.12 or newer. Git history scans require Git.
+> PyPI and source installations require Python 3.12 or newer. Git history scans also require Git. The Docker image includes both.
 
 Secrets Hunter can be installed via PyPI, from source, or using Docker. For a quick start, install directly from PyPI:
 
 ```bash
-pip install secrets-hunter
+python3 -m pip install secrets-hunter
 ```
 
 For installation from source or Docker, see the [Installation docs](https://docs.fvlcn.dev/secrets-hunter/installation/).
@@ -40,7 +40,7 @@ secrets-hunter scan --source file --target config.py
 
 **Findings**
 
-Compare the `Decision` and `Matched` lines to see how the variable name affects each finding.
+Compare the `Decision` lines and the evidence under `Matched`. Secrets Hunter shows rejected findings by default so you can inspect its reasoning.
 
 ```text
 [1] Hardcoded SESSION TOKEN at config.py:1
@@ -82,16 +82,16 @@ Matched values and surrounding source are masked by default.
 
 ## Scan your project
 
-Secrets Hunter scans the current directory by default, with options to choose another target, export findings, or fail a CI build.
+Secrets Hunter scans the current directory by default. For repository-wide Git history scans, run the command from the repository root.
 
 | Task | Command |
 |---|---|
 | Scan the current directory | `secrets-hunter scan` |
 | Scan a file | `secrets-hunter scan --source file --target config.py` |
 | Scan a directory | `secrets-hunter scan --source directory --target src` |
-| Scan commits on your branch since it diverged from `main` | `secrets-hunter scan --source git --revset main..HEAD` |
+| Scan added lines in non-merge commits on your branch since it diverged from `main` | `secrets-hunter scan --source git --revset main..HEAD` |
 | Check a domain you control | `secrets-hunter scan --source domain --target https://example.test` |
-| Reveal matched values | `secrets-hunter scan --reveal-findings` |
+| Reveal matched values, surrounding context and sensitive evidence | `secrets-hunter scan --reveal-findings` |
 | Save a JSON report | `secrets-hunter scan --json results.json` |
 | Save a SARIF report | `secrets-hunter scan --sarif results.sarif` |
 | Fail CI on non-rejected findings with confidence of 75 or higher | `secrets-hunter scan --min-confidence 75 --fail-on-findings` |
