@@ -5,6 +5,7 @@ from secrets_hunter.config import (
     DEFAULT_FINDING_SELECTION_OPTIONS,
     DEFAULT_SCAN_OPTIONS
 )
+from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 
 from .defaults import (
     DEFAULT_FAIL_ON_FINDINGS,
@@ -68,24 +69,13 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
             metavar="FILE",
             help=f"export results to {extension.upper()} file",
         )
-    parser.add_argument(
-        "--hex-entropy",
-        type=float,
-        default=DEFAULT_SCAN_OPTIONS.hex_entropy_threshold,
-        help=(
-            "hex entropy threshold "
-            f"(default: {DEFAULT_SCAN_OPTIONS.hex_entropy_threshold})"
+    for definition in ENTROPY_FAMILIES:
+        parser.add_argument(
+            definition.cli_flag,
+            type=float,
+            default=definition.default,
+            help=f"{definition.family.value} entropy threshold (default: {definition.default})"
         )
-    )
-    parser.add_argument(
-        "--b64-entropy",
-        type=float,
-        default=DEFAULT_SCAN_OPTIONS.b64_entropy_threshold,
-        help=(
-            "base64 entropy threshold "
-            f"(default: {DEFAULT_SCAN_OPTIONS.b64_entropy_threshold})"
-        )
-    )
     parser.add_argument(
         "--min-length",
         type=int,

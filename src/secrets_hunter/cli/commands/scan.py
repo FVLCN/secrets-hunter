@@ -24,6 +24,7 @@ from secrets_hunter.config.validation import (
     FindingSelectionOptionsValidator,
     ScanOptionsValidator
 )
+from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 from secrets_hunter.models import Disposition
 from secrets_hunter.reporters.console_reporter import ConsoleReporter
 from secrets_hunter.reporters.finding_presentation import present_findings
@@ -101,9 +102,12 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 
 def create_scan_options(args: argparse.Namespace) -> ScanOptions:
+    thresholds = {
+        definition.option_name: getattr(args, definition.cli_dest)
+        for definition in ENTROPY_FAMILIES
+    }
     return ScanOptions(
-        hex_entropy_threshold=args.hex_entropy,
-        b64_entropy_threshold=args.b64_entropy,
+        **thresholds,
         min_string_length=args.min_length,
         max_workers=args.workers,
         max_source_bytes=args.max_source_bytes,

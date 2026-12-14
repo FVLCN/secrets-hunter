@@ -4,6 +4,7 @@ from secrets_hunter.detection.entropy_classification import (
     EntropyClassification,
     EntropyFamilySpec
 )
+from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES_BY_ID
 from secrets_hunter.detection.entropy_metrics import calculate_shannon_entropy
 from secrets_hunter.detection.hash_classification import (
     HashValueClassification,
@@ -33,21 +34,26 @@ class ValueAnalyzer:
         value: str,
         entropy_classification: EntropyClassification | None = None
     ) -> ValueAnalysis:
-        normalized_value = value or ""
+        raw_value = value or ""
 
         if entropy_classification is not None:
             classification = entropy_classification.value_classification
             entropy = entropy_classification.entropy
             entropy_spec = entropy_classification.spec
         else:
-            classification = self.value_classifier.classify(normalized_value)
-            entropy = calculate_shannon_entropy(normalized_value)
+            classification = self.value_classifier.classify(raw_value)
+            family = classification.entropy_family
+            measured = (
+                raw_value if family is None
+                else ENTROPY_FAMILIES_BY_ID[family].normalize(raw_value)
+            )
+            entropy = calculate_shannon_entropy(measured)
             entropy_spec = None
 
         return ValueAnalysis(
-            value=normalized_value,
+            value=raw_value,
             classification=classification,
             entropy=entropy,
-            hash_classification=classify_hash_value(normalized_value),
+            hash_classification=classify_hash_value(raw_value),
             entropy_spec=entropy_spec
         )

@@ -2,12 +2,11 @@ import math
 import os
 from pathlib import Path
 
+from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 from secrets_hunter.models import RejectionKind
 
 from .settings import (
-    B64_ENTROPY_MAX,
     DEFAULT_SCAN_OPTIONS,
-    HEX_ENTROPY_MAX,
     MAX_WORKERS_MULTIPLIER,
     FindingPresentationOptions,
     FindingSelectionOptions,
@@ -117,29 +116,13 @@ class ScanOptionsValidator:
         if not isinstance(options, ScanOptions):
             raise TypeError("scan_options must be a ScanOptions instance")
 
-        if (
-            isinstance(options.hex_entropy_threshold, bool)
-            or not isinstance(options.hex_entropy_threshold, (int, float))
-        ):
-            raise TypeError("hex_entropy_threshold must be a number")
-
-        if not 0.0 <= options.hex_entropy_threshold <= HEX_ENTROPY_MAX:
-            raise ValueError(
-                "hex_entropy_threshold must be between "
-                f"0.0 and {HEX_ENTROPY_MAX}"
-            )
-
-        if (
-            isinstance(options.b64_entropy_threshold, bool)
-            or not isinstance(options.b64_entropy_threshold, (int, float))
-        ):
-            raise TypeError("b64_entropy_threshold must be a number")
-
-        if not 0.0 <= options.b64_entropy_threshold <= B64_ENTROPY_MAX:
-            raise ValueError(
-                "b64_entropy_threshold must be between "
-                f"0.0 and {B64_ENTROPY_MAX}"
-            )
+        for definition in ENTROPY_FAMILIES:
+            name = definition.option_name
+            value = getattr(options, name)
+            if isinstance(value, bool) or not isinstance(value, (int, float)):
+                raise TypeError(f"{name} must be a number")
+            if not 0.0 <= value <= definition.maximum:
+                raise ValueError(f"{name} must be between 0.0 and {definition.maximum}")
 
         if (
             isinstance(options.min_string_length, bool)

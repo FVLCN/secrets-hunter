@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import Protocol
 
+from secrets_hunter.detection.patterns.values import Alphabet
 from secrets_hunter.models import ValueKind
 
 
@@ -23,7 +24,17 @@ class ValueKindSpec:
     kind: ValueKind
     required_patterns: tuple[re.Pattern[str], ...]
     entropy_family: EntropyFamily | None = None
+    alphabet: Alphabet | None = None
     classification: ValueClassification = field(init=False, repr=False)
+
+    @classmethod
+    def from_alphabet(
+        cls,
+        kind: ValueKind,
+        alphabet: Alphabet,
+        family: EntropyFamily
+    ) -> "ValueKindSpec":
+        return cls(kind, (alphabet.pattern,), family, alphabet)
 
     def __post_init__(self) -> None:
         object.__setattr__(

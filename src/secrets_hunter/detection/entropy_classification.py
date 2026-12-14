@@ -1,13 +1,10 @@
 from collections.abc import Mapping
 from dataclasses import dataclass
 
+from secrets_hunter.detection.entropy_families import EntropyFamilyDefinition
 from secrets_hunter.detection.entropy_metrics import (
     calculate_shannon_entropy,
     max_possible_entropy
-)
-from secrets_hunter.detection.finding_kinds import (
-    HIGH_ENTROPY_BASE64_KIND,
-    HIGH_ENTROPY_HEX_KIND
 )
 from secrets_hunter.detection.hash_classification import strip_hash_prefix
 from secrets_hunter.detection.value_classification import (
@@ -20,8 +17,12 @@ from secrets_hunter.models import FindingKind
 
 @dataclass(frozen=True)
 class EntropyFamilySpec:
+    definition: EntropyFamilyDefinition
     threshold: float
-    finding_kind: FindingKind
+
+    @property
+    def finding_kind(self) -> FindingKind:
+        return self.definition.finding_kind
 
 
 @dataclass(frozen=True)
@@ -36,20 +37,10 @@ class EntropyClassifier:
         self,
         value_classifier: ValueClassifier,
         *,
-        hex_threshold: float,
-        b64_threshold: float
+        family_specs: Mapping[EntropyFamily, EntropyFamilySpec]
     ) -> None:
         self.value_classifier = value_classifier
-        self.family_specs: Mapping[EntropyFamily, EntropyFamilySpec] = {
-            EntropyFamily.HEX: EntropyFamilySpec(
-                threshold=hex_threshold,
-                finding_kind=HIGH_ENTROPY_HEX_KIND
-            ),
-            EntropyFamily.BASE64: EntropyFamilySpec(
-                threshold=b64_threshold,
-                finding_kind=HIGH_ENTROPY_BASE64_KIND
-            )
-        }
+        self.family_specs = family_specs
 
     def classify(self, value: str) -> EntropyClassification | None:
         cleaned = strip_hash_prefix(value)
@@ -60,11 +51,12 @@ class EntropyClassifier:
             return None
 
         spec = self.family_specs[entropy_family]
+        normalized = spec.definition.normalize(cleaned)
 
-        if max_possible_entropy(cleaned) < spec.threshold:
+        if max_possible_entropy(normalized) < spec.threshold:
             return None
 
-        entropy = calculate_shannon_entropy(cleaned)
+        entropy = calculate_shannon_entropy(normalized)
 
         if entropy < spec.threshold:
             return None

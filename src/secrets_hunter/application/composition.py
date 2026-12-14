@@ -4,7 +4,8 @@ from secrets_hunter.detection.candidate_assessor import CandidateAssessor
 from secrets_hunter.detection.detectors.entropy_detector import EntropyDetector
 from secrets_hunter.detection.detectors.pattern_detector import PatternDetector
 from secrets_hunter.detection.engine import DetectionEngine
-from secrets_hunter.detection.entropy_classification import EntropyClassifier
+from secrets_hunter.detection.entropy_classification import EntropyClassifier, EntropyFamilySpec
+from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 from secrets_hunter.detection.fragmenter.fragmenter import SourceFragmenter
 from secrets_hunter.detection.fragmenter.lines_reader import PEMAwareLinesReader
 from secrets_hunter.detection.rejection_analyzer import CandidateRejectionAnalyzer
@@ -52,11 +53,14 @@ def compose_scan_session(
         progress=scan_progress
     )
     runtime_config = runtime.config
-    entropy_classifier = EntropyClassifier(
-        runtime.value_classifier,
-        hex_threshold=options.hex_entropy_threshold,
-        b64_threshold=options.b64_entropy_threshold
-    )
+    family_specs = {
+        definition.family: EntropyFamilySpec(
+            definition=definition,
+            threshold=getattr(options, definition.option_name)
+        )
+        for definition in ENTROPY_FAMILIES
+    }
+    entropy_classifier = EntropyClassifier(runtime.value_classifier, family_specs=family_specs)
     detection_engine = DetectionEngine(
         pattern_detector=PatternDetector(runtime.pattern_plan),
         entropy_detector=EntropyDetector(entropy_classifier),
