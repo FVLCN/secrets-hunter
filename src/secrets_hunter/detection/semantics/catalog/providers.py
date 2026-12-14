@@ -181,6 +181,17 @@ def _load_provider_patterns(
             not isinstance(raw_reason, str) or not raw_reason.strip()
         ):
             raise ValueError(f"'reason' must be a non-empty string in {source}")
+        raw_exceptions = require_table(
+            pattern_data.get("placeholder_prefix_exceptions", {}),
+            "placeholder_prefix_exceptions",
+            source,
+        )
+        placeholder_prefix_exceptions = {
+            require_string(name, "placeholder name", source): require_string(
+                prefix, f"placeholder_prefix_exceptions.{name}", source
+            )
+            for name, prefix in raw_exceptions.items()
+        }
         if (
             classification is ProviderPatternClassification.PUBLIC_CREDENTIAL
             and value is not None
@@ -198,6 +209,7 @@ def _load_provider_patterns(
                 value=value,
                 classification=classification,
                 reason=raw_reason,
+                placeholder_prefix_exceptions=placeholder_prefix_exceptions,
             )
         )
 

@@ -1,3 +1,4 @@
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from secrets_hunter.detection.provider_registry import (
 from secrets_hunter.detection.semantics import SemanticRuntime
 from secrets_hunter.detection.semantics.catalog import load_semantic_catalog
 from secrets_hunter.detection.value_classification import ValueClassifier
+from secrets_hunter.immutability import frozen_mapping
 from secrets_hunter.models import RejectionPattern
 
 
@@ -20,6 +22,7 @@ from secrets_hunter.models import RejectionPattern
 class ApplicationRuntime:
     config: RuntimeConfig
     provider_pattern_rejections: tuple[RejectionPattern, ...]
+    placeholder_prefix_exceptions: Mapping[str, Mapping[str, str]]
     semantics: SemanticRuntime
     finding_kinds: FindingKindRegistry
     pattern_plan: PatternDetectionPlan
@@ -35,6 +38,11 @@ def load_application_runtime(
     return ApplicationRuntime(
         config=load_runtime_config(user_configs),
         provider_pattern_rejections=provider_pattern_rejection_patterns(semantic_catalog),
+        placeholder_prefix_exceptions=frozen_mapping({
+            pattern.id: pattern.placeholder_prefix_exceptions
+            for pattern in semantic_catalog.provider_patterns
+            if pattern.placeholder_prefix_exceptions
+        }),
         semantics=SemanticRuntime.from_catalog(semantic_catalog),
         finding_kinds=finding_kinds,
         pattern_plan=provider_detection_plan(

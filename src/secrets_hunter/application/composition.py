@@ -75,6 +75,7 @@ def compose_scan_session(
             rejection_analyzer=CandidateRejectionAnalyzer(
                 rejection_patterns=runtime_config.rejection_patterns,
                 provider_pattern_rejections=runtime.provider_pattern_rejections,
+                placeholder_prefix_exceptions=runtime.placeholder_prefix_exceptions,
             ),
             semantic_runtime=runtime.semantics,
             value_analyzer=ValueAnalyzer(runtime.value_classifier)

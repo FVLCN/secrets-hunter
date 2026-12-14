@@ -4,7 +4,7 @@ import json
 import re
 import zlib
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from binascii import Error as BinasciiError
 from functools import lru_cache
 from pathlib import PurePath
@@ -91,7 +91,9 @@ class CandidateRejectionAnalyzer:
         self,
         rejection_patterns: Iterable[RejectionPattern],
         provider_pattern_rejections: Iterable[RejectionPattern] = (),
+        placeholder_prefix_exceptions: Mapping[str, Mapping[str, str]] | None = None,
     ) -> None:
+        self.placeholder_prefix_exceptions = placeholder_prefix_exceptions or {}
         patterns = tuple(rejection_patterns)
         exact_provider_kinds = {
             RejectionKind.KNOWN_PUBLIC_SECRET,
@@ -497,7 +499,8 @@ class CandidateRejectionAnalyzer:
     def rejection_for_generic_candidate(
         self,
         candidate: DetectionCandidate,
-        hash_classification: HashValueClassification | None
+        hash_classification: HashValueClassification | None,
+        exceptions: Mapping[str, str],
     ) -> RejectionReason | None:
         string = candidate.match
         string_lower = string.lower()
@@ -506,12 +509,9 @@ class CandidateRejectionAnalyzer:
             if rejection_pattern.reason.kind is not RejectionKind.PLACEHOLDER:
                 continue
 
-            pattern = rejection_pattern.pattern
-
-            if pattern.search(string_lower):
-                if pattern.pattern == "test" and "sk_test" in string_lower:
-                    continue
-
+            prefix = exceptions.get(rejection_pattern.reason.name)
+            subject = string.removeprefix(prefix).lower() if prefix else string_lower
+            if rejection_pattern.pattern.search(subject):
                 return rejection_pattern.reason
 
         if hash_classification is not None:
@@ -584,9 +584,17 @@ class CandidateRejectionAnalyzer:
         if source_rejection is not None:
             return source_rejection
 
+        pattern_id = candidate.provider_pattern_id
+        if (
+            exact_provider_rejection is not None
+            and exact_provider_rejection.provider_pattern is not None
+        ):
+            pattern_id = exact_provider_rejection.name
+
         rejection = self.rejection_for_generic_candidate(
             candidate,
-            hash_classification
+            hash_classification,
+            self.placeholder_prefix_exceptions.get(pattern_id, {}) if pattern_id else {},
         )
         if rejection is not None and rejection.kind in {
             RejectionKind.PLACEHOLDER,

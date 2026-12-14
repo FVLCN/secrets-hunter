@@ -68,6 +68,17 @@ class ProviderPattern:
     value: str | None
     classification: ProviderPatternClassification
     reason: str | None = None
+    placeholder_prefix_exceptions: Mapping[str, str] = field(
+        default_factory=dict,
+        hash=False,
+    )
+
+    def __post_init__(self) -> None:
+        object.__setattr__(
+            self,
+            "placeholder_prefix_exceptions",
+            frozen_mapping(self.placeholder_prefix_exceptions),
+        )
 
     @property
     def public(self) -> bool:
