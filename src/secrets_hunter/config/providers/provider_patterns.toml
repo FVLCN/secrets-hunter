@@ -2,7 +2,7 @@
 id = "gitlab_personal_access_token"
 provider = "gitlab"
 name = "GitLab Personal Access Token"
-regex = '''\bglpat-[A-Za-z0-9_-]{20}\b'''
+regex = '''\bglpat-[A-Za-z0-9_-]{20}(?![A-Za-z0-9_-])'''
 
 [[provider_patterns]]
 id = "stripe_api_key"
@@ -29,14 +29,16 @@ reason = "Stripe price identifiers are resource IDs, not credentials"
 [[provider_patterns]]
 id = "twilio_sid"
 provider = "twilio"
-name = "Twilio SID"
-regex = '''\bSK[A-Z0-9]{32}\b'''
+name = "Twilio API Key SID"
+regex = '''\bSK[0-9a-fA-F]{32}\b'''
+classification = "non_secret_identifier"
+reason = "Twilio API Key SIDs identify API keys"
 
 [[provider_patterns]]
 id = "telegram_bot_token"
 provider = "telegram"
 name = "Telegram Bot Token"
-regex = '''\b\d{9,10}:[A-Za-z0-9_-]{35,}\b'''
+regex = '''\b\d{9,10}:[A-Za-z0-9_-]{35,}(?![A-Za-z0-9_-])'''
 
 [[provider_patterns]]
 id = "posthog_secret_api_token"
