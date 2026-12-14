@@ -47,15 +47,6 @@ class DecisionContext:
         )
 
     @property
-    def has_strong_inferred_credential(self) -> bool:
-        probability = self.groups.inferred_probability(self.groups.credentials)
-        return (
-            not self.has_fact(FactId.TERMINAL_IDENTIFIER_SUFFIX)
-            and probability > 0
-            and probability >= self.policy.decision_thresholds.strong_credential
-        )
-
-    @property
     def has_target_context(self) -> bool:
         return self.groups.active(
             self.groups.targets, self.policy.decision_thresholds.target
@@ -97,25 +88,12 @@ class DecisionContext:
         )
 
     @property
-    def has_neutral_context(self) -> bool:
-        return self.groups.active(
-            self.groups.neutral, self.policy.decision_thresholds.neutral
-        )
-
-    @property
     def has_ordinary_context(self) -> bool:
         return (
             self.groups.matched(self.groups.ordinary, strong_only=False)
             or self.groups.active(
                 self.groups.ordinary, self.policy.decision_thresholds.neutral_reject
             )
-        )
-
-    @property
-    def has_reference_context(self) -> bool:
-        return self.groups.active(
-            (ConceptId.VERSION_OR_REFERENCE_ARTIFACT,),
-            self.policy.decision_thresholds.reject,
         )
 
     @property

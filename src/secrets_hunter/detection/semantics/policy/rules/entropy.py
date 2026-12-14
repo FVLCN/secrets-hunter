@@ -52,20 +52,6 @@ def neutral_high_entropy_identifier(context: DecisionContext) -> bool:
 
 
 @rules.when(
-    priority=1550,
-    disposition=Disposition.REVIEW,
-    confidence=lambda values: values.contextual_high_entropy_identifier,
-    reasoning="high-entropy value in contextual non-secret identifier",
-)
-def contextual_high_entropy_identifier(context: DecisionContext) -> bool:
-    return (
-        context.has_fact(FactId.HIGH_ENTROPY)
-        and not context.has_strong_direct_credential_evidence
-        and (context.has_ordinary_context or context.has_reference_context)
-    )
-
-
-@rules.when(
     priority=1500,
     disposition=Disposition.REVIEW,
     reasoning="high-entropy value in unknown identifier context",

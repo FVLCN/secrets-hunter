@@ -26,7 +26,6 @@ class PolicyConceptGroups:
     artifacts: tuple[ConceptId, ...]
     value_rejections: tuple[ConceptId, ...]
     identifiers: tuple[ConceptId, ...]
-    neutral: tuple[ConceptId, ...]
     ordinary: tuple[ConceptId, ...]
 
     def __post_init__(self) -> None:
@@ -111,7 +110,6 @@ class PolicyConceptGroups:
             artifacts=artifacts,
             value_rejections=value_rejections,
             identifiers=identifiers,
-            neutral=neutral,
             ordinary=ordinary,
         )
 
@@ -183,12 +181,7 @@ class PolicyConceptGroups:
     def decision_gate(self, concept_id: ConceptId) -> DecisionGate | None:
         thresholds = self.policy.decision_thresholds
         if concept_id in self.credentials:
-            return DecisionGate(
-                label="credential context",
-                threshold=thresholds.credential,
-                secondary_label="strong inferred credential",
-                secondary_threshold=thresholds.strong_credential,
-            )
+            return DecisionGate("credential context", thresholds.credential)
         if concept_id in self.targets:
             return DecisionGate("target context", thresholds.target)
         if concept_id is ConceptId.PUBLIC_CRYPTO_ARTIFACT:
@@ -198,8 +191,6 @@ class PolicyConceptGroups:
             return DecisionGate("reject context", thresholds.reject)
         if concept_id in self.identifiers:
             return DecisionGate("identifier context", thresholds.context_reject)
-        if concept_id in self.neutral:
-            return DecisionGate("neutral context", thresholds.neutral)
         if concept_id in self.ordinary:
             return DecisionGate("ordinary context", thresholds.neutral_reject)
         if concept_id is ConceptId.TEST_FIXTURE:

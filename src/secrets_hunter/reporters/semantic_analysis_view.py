@@ -174,12 +174,6 @@ class ModelSignalView:
             "decision_gate": gate.label if gate is not None else None,
             "decision_threshold": gate.threshold if gate is not None else None,
             "threshold_hit": self.threshold_hit,
-            "secondary_decision_gate": (
-                gate.secondary_label if gate is not None else None
-            ),
-            "secondary_decision_threshold": (
-                gate.secondary_threshold if gate is not None else None
-            ),
             "text": self.text,
         }
 

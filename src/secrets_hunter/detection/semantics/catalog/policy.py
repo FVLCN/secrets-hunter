@@ -17,8 +17,6 @@ class DecisionThresholds:
     neutral_reject: float
     credential: float
     target: float
-    neutral: float
-    strong_credential: float
 
 
 @dataclass(frozen=True)
@@ -38,18 +36,14 @@ class ConfidencePolicy:
     context_reject_with_credential: float
     context_reject_with_target: float
     context_reject: float
-    neutral_bare_credential: float
     neutral_high_entropy_identifier: float
-    contextual_high_entropy_identifier: float
     unknown_high_entropy_identifier: float
     short_assignment_confidence_cap: float
     high_entropy_assigned: float
     weak_name_credential_with_target: float
-    strong_credential: float
-    credential_with_neutral: float
+    inferred_credential: float
     credential_with_value_signal: float
     credential_with_hash_shaped_value: float
-    credential_only: float
     target_only: float
     default: float
 

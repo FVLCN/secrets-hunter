@@ -7,8 +7,6 @@ from .fact import Fact
 class DecisionGate:
     label: str
     threshold: float
-    secondary_label: str | None = None
-    secondary_threshold: float | None = None
 
     def is_met(self, probability: float | None) -> bool | None:
         if probability is None:
