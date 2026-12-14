@@ -1,5 +1,6 @@
 import json
 import math
+import sys
 
 from collections import Counter
 from collections.abc import Mapping
@@ -26,7 +27,8 @@ from secrets_hunter.detection.semantics.concept_model.features import (
 )
 from secrets_hunter.detection.semantics.concept_model.manifest import ModelManifest
 from secrets_hunter.detection.semantics.concept_model.validation import (
-    ConceptModelDataValidator
+    ConceptModelDataValidator,
+    validate_smoothing
 )
 from secrets_hunter.detection.semantics.observation.facts import USAGE_FACT_IDS
 from secrets_hunter.immutability import frozen_mapping
@@ -389,9 +391,15 @@ def train_concept_model(
     smoothing: float = DEFAULT_CONCEPT_SMOOTHING,
     metadata: Mapping[str, object] | None = None
 ) -> SemanticConceptLogOddsModel:
+    validate_smoothing(smoothing)
     if support_groups is not None and len(support_groups) != len(feature_rows):
         raise ValueError("Support groups must align with training feature rows")
 
+    # Keep the usual rounding unless a probability could underflow or 2 * smoothing could overflow.
+    use_log_space = (
+        smoothing < sys.float_info.min * max(1, len(feature_rows))
+        or smoothing > sys.float_info.max / 2
+    )
     classifiers: dict[str, ConceptLogOddsClassifier] = {}
     feature_support: Counter[str] = Counter()
 
@@ -403,7 +411,13 @@ def train_concept_model(
         negative_indices = [index for index, labels in enumerate(label_rows) if concept_id not in labels]
         positive_count = len(positive_indices)
         negative_count = len(negative_indices)
-        prior_weight = math.log((positive_count + smoothing) / (negative_count + smoothing))
+        if use_log_space:
+            prior_weight = (
+                math.log(positive_count + smoothing)
+                - math.log(negative_count + smoothing)
+            )
+        else:
+            prior_weight = math.log((positive_count + smoothing) / (negative_count + smoothing))
         feature_weights: dict[str, float] = {}
 
         if positive_count > 0 and negative_count > 0:
@@ -426,19 +440,27 @@ def train_concept_model(
                 else:
                     negative_feature_counts.update(feature_set)
 
-            positive_denominator = positive_count + (2 * smoothing)
-            negative_denominator = negative_count + (2 * smoothing)
+            if use_log_space:
+                # Halving both denominators cancels the factor of two in their ratio.
+                log_normalization = (
+                    math.log(negative_count / 2 + smoothing)
+                    - math.log(positive_count / 2 + smoothing)
+                )
+            else:
+                positive_denominator = positive_count + (2 * smoothing)
+                negative_denominator = negative_count + (2 * smoothing)
 
             for feature in sorted(all_features):
-                positive_probability = (
-                    positive_feature_counts.get(feature, 0) + smoothing
-                ) / positive_denominator
-                negative_probability = (
-                    negative_feature_counts.get(feature, 0) + smoothing
-                ) / negative_denominator
-                raw_feature_weight = math.log(
-                    positive_probability / negative_probability
-                )
+                positive_hits = positive_feature_counts[feature] + smoothing
+                negative_hits = negative_feature_counts[feature] + smoothing
+                if use_log_space:
+                    raw_feature_weight = (
+                        math.log(positive_hits) - math.log(negative_hits) + log_normalization
+                    )
+                else:
+                    positive_probability = positive_hits / positive_denominator
+                    negative_probability = negative_hits / negative_denominator
+                    raw_feature_weight = math.log(positive_probability / negative_probability)
                 support = feature_support[feature]
                 support_factor = support / (
                     support + CONCEPT_FEATURE_SUPPORT_SHRINKAGE

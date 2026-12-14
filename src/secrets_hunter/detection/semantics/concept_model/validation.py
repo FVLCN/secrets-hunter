@@ -1,3 +1,5 @@
+import math
+
 from dataclasses import dataclass
 
 from secrets_hunter.resources import (
@@ -6,6 +8,11 @@ from secrets_hunter.resources import (
     JsonValue,
     freeze_json_object
 )
+
+
+def validate_smoothing(value: float, *, name: str = "smoothing") -> None:
+    if isinstance(value, bool) or not math.isfinite(value) or value <= 0:
+        raise ValueError(f"{name} must be a positive, finite number")
 
 
 @dataclass(frozen=True)
@@ -42,8 +49,7 @@ class ConceptModelDataValidator:
             data.get("smoothing", default_smoothing),
             "smoothing"
         )
-        if smoothing <= 0:
-            raise ValueError("Semantic concept model smoothing must be positive")
+        validate_smoothing(smoothing, name="Semantic concept model smoothing")
 
         metadata = cls._require_object(data.get("metadata", {}), "metadata")
         concepts = cls._require_object(data.get("concepts", {}), "concepts")
@@ -108,7 +114,10 @@ class ConceptModelDataValidator:
     def _require_number(value: JsonValue | None, path: str) -> float:
         if isinstance(value, bool) or not isinstance(value, (int, float)):
             raise ValueError(f"Semantic concept model {path} must be a number")
-        return float(value)
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError(f"Semantic concept model {path} must be finite")
+        return number
 
     @staticmethod
     def _require_count(value: JsonValue, path: str) -> int:

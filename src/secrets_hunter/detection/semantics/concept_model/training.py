@@ -28,6 +28,7 @@ from secrets_hunter.detection.semantics.concept_model.training_data import (
     semantic_model_source_hashes,
     semantic_training_dataset_hash,
 )
+from secrets_hunter.detection.semantics.concept_model.validation import validate_smoothing
 from secrets_hunter.detection.semantics.observation import (
     SemanticInput,
     SemanticObservationBuilder,
@@ -127,8 +128,7 @@ def train_model(
     output: str | Path,
     smoothing: float = DEFAULT_CONCEPT_SMOOTHING
 ) -> ConceptModelTrainingResult:
-    if smoothing <= 0:
-        raise ValueError("smoothing must be greater than zero")
+    validate_smoothing(smoothing)
 
     catalog = load_semantic_catalog()
     finding_kinds = finding_kind_registry_for_catalog(catalog)
@@ -243,7 +243,7 @@ def train_model(
     output_path = Path(output).expanduser().resolve()
     output_path.parent.mkdir(parents=True, exist_ok=True)
     model_bytes = (
-        json.dumps(model.to_dict(), indent=2, sort_keys=True) + "\n"
+        json.dumps(model.to_dict(), indent=2, sort_keys=True, allow_nan=False) + "\n"
     ).encode("utf-8")
     output_path.write_bytes(model_bytes)
 

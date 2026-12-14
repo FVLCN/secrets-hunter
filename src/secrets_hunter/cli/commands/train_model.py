@@ -6,6 +6,7 @@ from secrets_hunter.detection.semantics.concept_model.training import (
     ConceptModelTrainingResult,
     train_model,
 )
+from secrets_hunter.detection.semantics.concept_model.validation import validate_smoothing
 
 from ..protocols import SubparserRegistry
 
@@ -34,8 +35,10 @@ def register(subparsers: SubparserRegistry) -> None:
 
 
 def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
-    if args.smoothing <= 0:
-        parser.error("--smoothing must be greater than zero")
+    try:
+        validate_smoothing(args.smoothing, name="--smoothing")
+    except ValueError as error:
+        parser.error(str(error))
 
 
 def _print_summary(summary: ConceptModelTrainingResult) -> None:
