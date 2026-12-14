@@ -9,11 +9,6 @@ from binascii import Error as BinasciiError
 from functools import lru_cache
 from pathlib import PurePath
 
-from secrets_hunter.detection.pem import (
-    MIN_PEM_BODY_BYTES,
-    PemDisposition,
-    normalize_pem_body
-)
 from secrets_hunter.detection.patterns.darktable import (
     DARKTABLE_COMPRESSED_VALUE_RE,
     DARKTABLE_HEX_VALUE_RE,
@@ -44,13 +39,18 @@ from secrets_hunter.detection.patterns.values import (
     DB_EXAMPLE_URI_RE,
     DB_PASSWORD_IN_URI_RE,
     DB_PLACEHOLDER_RE,
-    MIN_CHARACTER_RUN,
     POSTGRES_LOCAL_DEFAULT_URI_RE,
     REPEATED_CHARACTER_RE,
 )
 from secrets_hunter.detection.detectors.models import DetectionCandidate
 from secrets_hunter.detection.fragmenter import DBConnectionFragment, PEMKeyFragment
 from secrets_hunter.detection.hash_classification import HashValueClassification
+from secrets_hunter.detection.pem_checks import (
+    DEFAULT_PEM_CHECKS,
+    REPEATED_CHARACTER_PLACEHOLDER,
+    PemCheck,
+    PemInput
+)
 from secrets_hunter.detection.source_languages import is_js_ts_source
 from secrets_hunter.detection.rejection_catalog import make_rejection_reason
 from secrets_hunter.models import (
@@ -68,33 +68,6 @@ _MAX_DARKTABLE_PARAMETER_BYTES = 1024 * 1024
 _MAX_ABBREVIATED_JWT_HEADER_CHARS = 4096
 _MAX_CACHED_JS_SOURCE_CHARS = 1024
 _BASE58_ALPHABET = "123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz"
-
-MISSING_PEM_BODY = RejectionReason(
-    kind=RejectionKind.STRUCTURAL_PEM,
-    name="Missing",
-    category="PEM body"
-)
-TOO_SHORT_PEM_BODY = RejectionReason(
-    kind=RejectionKind.STRUCTURAL_PEM,
-    name="Too short",
-    category="PEM body"
-)
-INVALID_PEM_BODY = RejectionReason(
-    kind=RejectionKind.STRUCTURAL_PEM,
-    name="Invalid",
-    category="PEM base64 body"
-)
-MISSING_PEM_FOOTER = RejectionReason(
-    kind=RejectionKind.STRUCTURAL_PEM,
-    name="Missing",
-    category="PEM footer"
-)
-REPEATED_CHARACTER_PLACEHOLDER = RejectionReason(
-    kind=RejectionKind.PLACEHOLDER,
-    name="repeated character",
-    category="placeholder",
-    detail=f"{MIN_CHARACTER_RUN}+ in a row",
-)
 
 DB_CONN_PLACEHOLDER = RejectionPattern(
     pattern=DB_PLACEHOLDER_RE,
@@ -472,33 +445,18 @@ class CandidateRejectionAnalyzer:
 
         return candidate.match
 
-    def rejection_for_pem_key(self, pem_key: PEMKeyFragment) -> RejectionReason | None:
-        if not pem_key.footer:
-            return MISSING_PEM_FOOTER
-
-        if not pem_key.body:
-            return MISSING_PEM_BODY
-
-        if pem_key.pem_analysis.disposition is PemDisposition.PUBLIC_ARTIFACT:
-            return RejectionReason(
-                kind=RejectionKind.PUBLIC_CRYPTO,
-                name="Public",
-                category=pem_key.pem_analysis.display_category
-            )
-
-        normalized_body = normalize_pem_body(pem_key.body)
-        decoded_body = self.decode_base64_body(normalized_body)
-
-        if decoded_body is None:
-            return INVALID_PEM_BODY
-
-        if len(decoded_body) < MIN_PEM_BODY_BYTES:
-            return TOO_SHORT_PEM_BODY
-
-        if REPEATED_CHARACTER_RE.search(normalized_body):
-            return REPEATED_CHARACTER_PLACEHOLDER
-
+    @classmethod
+    def match_pem_check(cls, fragment: PEMKeyFragment) -> tuple[PemCheck, RejectionReason] | None:
+        value = PemInput(fragment, cls.decode_base64_body)
+        for check in DEFAULT_PEM_CHECKS:
+            reason = check.evaluate(value)
+            if reason is not None:
+                return check, reason
         return None
+
+    def rejection_for_pem_key(self, pem_key: PEMKeyFragment) -> RejectionReason | None:
+        match = self.match_pem_check(pem_key)
+        return match[1] if match else None
 
     @staticmethod
     def decode_base64_body(body: str) -> bytes | None:
