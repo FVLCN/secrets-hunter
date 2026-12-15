@@ -1,16 +1,15 @@
-"""Capture the console report, downloadable exports and examples for Working with Reports."""
-
 import json
 import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.scripts.detection_examples import FIXTURES, assignments
-from docs.scripts.scan_examples import (
+from docs.shared.page import Context, PageData
+from docs.shared.samples import DETECTION_CONFIG, assignments
+from docs.shared.scan_examples import (
     CI_THRESHOLD, PYTHON_COMMAND, export_examples, format_command, option_flag,
 )
-from docs.scripts.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.models import Disposition, ScanStatus
@@ -18,7 +17,8 @@ from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
 from secrets_hunter.scanning.content_safety import DEFAULT_CONTENT_SAFETY_POLICY
 
 
-REVIEW_SCRIPT = Path(__file__).parent / "fixtures" / "reports" / "review.py"
+REPORTS = Path("docs/examples/reports")
+REVIEW_SCRIPT = Path(__file__).parent / "fixtures" / "review.py"
 JSON_FIELDS = {
     "schema_version": "Version of the JSON report structure",
     "tool": "Scanner name and version",
@@ -85,8 +85,10 @@ def review(directory, filename):
     return format_command(PYTHON_COMMAND, args), result.stdout.rstrip("\n")
 
 
-def working_with_reports_values(actions, scan_args, command) -> tuple[dict[str, str], dict[str, str]]:
-    sample = FIXTURES / "config.py"
+def render(context: Context) -> PageData:
+    cli = context.shared.cli
+    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
+    sample = DETECTION_CONFIG
     source = sample.read_text(encoding="utf-8")
     opaque, = {value for _, value, _ in assignments(source)}
     script = REVIEW_SCRIPT.read_text(encoding="utf-8")
@@ -186,4 +188,9 @@ def working_with_reports_values(actions, scan_args, command) -> tuple[dict[str, 
         ),
         invocation=json.dumps(ci_run["invocations"][0], indent=2),
     )
-    return {f"reports_{key}": value for key, value in values.items()}, downloads
+    raw = context.shared.project_values["raw_repository_url"]
+    values["url"] = f"{raw}/{REPORTS.as_posix()}"
+    return PageData(
+        values={f"reports_{key}": value for key, value in values.items()},
+        downloads={REPORTS / name: text for name, text in downloads.items()},
+    )

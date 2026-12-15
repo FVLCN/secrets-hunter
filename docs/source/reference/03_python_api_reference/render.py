@@ -1,15 +1,13 @@
-"""Build the Python API reference from the checkout and runnable Python examples."""
-
 import inspect
 import subprocess
 import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.scripts.configuration_reference import LOCAL, TEAM, VENDOR_FILE
-from docs.scripts.detection_examples import FIXTURES, assignments
-from docs.scripts.scan_examples import CI_THRESHOLD, EXAMPLE_DIRECTORY
-from docs.scripts.scan_output import example_environment
+from docs.shared.page import Context, PageData
+from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE, assignments
+from docs.shared.scan_examples import CI_THRESHOLD, EXAMPLE_DIRECTORY
+from docs.shared.scan_output import python_environment
 from secrets_hunter import (
     BUILTIN_SCAN_MODE_REGISTRY, FindingPresentationOptions, FindingSelectionOptions,
     ScanFailureKind, ScanModeDefinition, ScanProgressObserver, SecretsHunter,
@@ -58,7 +56,7 @@ def status_rows() -> str:
 
 
 def example_values() -> dict[str, str]:
-    fixture = FIXTURES / "config.py"
+    fixture = DETECTION_CONFIG
     content = fixture.read_text(encoding="utf-8")
     lines = "\n".join(f"    {line!r}" for line in content.splitlines(keepends=True))
     scan = f'''from secrets_hunter import SecretsHunter, TextSource
@@ -110,11 +108,10 @@ for failure in failed.failures:
             (root / path.name).write_bytes(path.read_bytes())
         (root / sample).parent.mkdir(parents=True)
         (root / sample).write_text(content, encoding="utf-8")
-        source_dir = Path(__file__).resolve().parents[2] / "src"
         process = subprocess.run(
             [sys.executable, "-P", "-"], input=program,
             cwd=root, capture_output=True, encoding="utf-8",
-            env={**example_environment(), "PYTHONPATH": str(source_dir), "PYTHONIOENCODING": "utf-8"},
+            env=python_environment(),
         )
     if process.returncode:
         raise ValueError(f"Python API example failed: {process.stderr.strip()}")
@@ -133,8 +130,8 @@ for failure in failed.failures:
     }
 
 
-def python_api_reference_values() -> dict[str, str]:
-    return {
+def render(context: Context) -> PageData:
+    return PageData({
         **example_values(),
         "api_constructor": signature(SecretsHunter),
         "api_from_config": signature(SecretsHunter.from_config),
@@ -154,4 +151,4 @@ def python_api_reference_values() -> dict[str, str]:
             if not name.startswith("_") and inspect.isfunction(method)
         ),
         "api_mode": signature(ScanModeDefinition),
-    }
+    })

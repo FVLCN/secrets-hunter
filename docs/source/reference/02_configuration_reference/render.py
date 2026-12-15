@@ -1,13 +1,12 @@
-"""Build Configuration Reference from the ignore settings and disposable scans."""
-
 import json
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.scripts.detection_examples import FIXTURES as DETECTION_FIXTURES
-from docs.scripts.scan_examples import EXAMPLE_DIRECTORY, export_examples, option_flag
-from docs.scripts.scan_output import run_scan, run_scan_command
+from docs.shared.page import Context, PageData
+from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE
+from docs.shared.scan_examples import EXAMPLE_DIRECTORY, export_examples, option_flag
+from docs.shared.scan_output import run_scan, run_scan_command
 from secrets_hunter.cli.commands import scan, showconfig
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.config import load_runtime_config
@@ -16,10 +15,6 @@ from secrets_hunter.models import ScanStatus
 from secrets_hunter.scanning.path_filter import PathFilter
 
 
-FIXTURES = Path(__file__).parent / "fixtures" / "configuration"
-TEAM = FIXTURES / "team.toml"
-LOCAL = FIXTURES / "local.toml"
-VENDOR_FILE = Path("vendor/config.env")
 OVERLAYS = ((), (TEAM,), (TEAM, LOCAL))
 SAMPLE_FILES = (
     "config.env", "CHANGELOG.md", "dependencies.lock", "build/config.env",
@@ -92,7 +87,7 @@ def error_rows(directory: Path, flag: str, defaults: str) -> str:
 
 
 def selection_values(directory, flag, json_export, scan_args, command) -> dict[str, str]:
-    source = (DETECTION_FIXTURES / "config.py").read_text(encoding="utf-8").splitlines()[0]
+    source = DETECTION_CONFIG.read_text(encoding="utf-8").splitlines()[0]
     root = directory / EXAMPLE_DIRECTORY
     for name in SAMPLE_FILES:
         path = root / name
@@ -162,7 +157,9 @@ def selection_values(directory, flag, json_export, scan_args, command) -> dict[s
     return values
 
 
-def configuration_reference_values(actions, scan_args, command) -> dict[str, str]:
+def render(context: Context) -> PageData:
+    cli = context.shared.cli
+    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
     flag = option_flag(actions["config"])
     values = {"settings": settings_rows(), "extensions": extension_rows()}
     with TemporaryDirectory() as workdir:
@@ -182,4 +179,4 @@ def configuration_reference_values(actions, scan_args, command) -> dict[str, str
             values[f"{label}_command"] = command(args)
             values[f"{label}_output"] = output[output.index(header):].rstrip()
         values["errors"] = error_rows(directory, flag, values["default_output"])
-    return {f"configuration_{key}": value for key, value in values.items()}
+    return PageData({f"configuration_{key}": value for key, value in values.items()})

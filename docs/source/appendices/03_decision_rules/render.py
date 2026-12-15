@@ -1,9 +1,7 @@
-"""Render the Decision Rules appendix from the scanner's registry and policy."""
-
 from inspect import getdoc
 from itertools import groupby
 
-from secrets_hunter.detection.semantics.catalog import SemanticCatalog
+from docs.shared.page import Context, PageData
 from secrets_hunter.detection.semantics.policy.decision import (
     FIXTURE_CAP_DISPOSITION,
     strong_fixture_confidence_cap,
@@ -18,7 +16,8 @@ def condition(predicate) -> str:
     return " ".join(doc.split()).replace("|", r"\|")
 
 
-def decision_rules_values(catalog: SemanticCatalog) -> dict[str, str]:
+def render(context: Context) -> PageData:
+    catalog = context.shared.catalog
     confidence = catalog.policy.confidence
     rules = DEFAULT_REGISTRY.rules
     sections = []
@@ -35,11 +34,11 @@ def decision_rules_values(catalog: SemanticCatalog) -> dict[str, str]:
                 f"| {rule.resolve_confidence(confidence):.0%} | {condition(rule.predicate)} |"
             )
         sections.append("\n".join(rows))
-    return {
+    return PageData({
         "rules_count": str(len(rules)),
         "rules_sections": "\n\n".join(sections),
         "rules_constraint": strong_fixture_confidence_cap.__name__,
         "rules_condition": condition(strong_fixture_confidence_cap),
         "rules_cap_decision": FIXTURE_CAP_DISPOSITION.value.capitalize(),
         "rules_cap": f"{confidence.fixture_confidence_cap:.0%}",
-    }
+    })

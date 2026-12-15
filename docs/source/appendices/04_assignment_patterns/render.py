@@ -1,7 +1,6 @@
-"""Render the Assignment Patterns appendix from the scanner's registry."""
-
 from inspect import getdoc
 
+from docs.shared.page import Context, PageData
 from secrets_hunter.detection.patterns.assignments import (
     DEFAULT_ASSIGNMENT_PATTERNS,
     assignment_name,
@@ -51,14 +50,14 @@ def pattern_section(definition) -> str:
     return "\n".join(rows)
 
 
-def assignment_patterns_values() -> dict[str, str]:
+def render(context: Context) -> PageData:
     patterns = DEFAULT_ASSIGNMENT_PATTERNS
 
-    return {
+    return PageData({
         "assignments_count": str(len(patterns)),
         "assignments_names": description(assignment_name),
         "assignments_sections": "\n\n".join(
             pattern_section(definition)
             for definition in patterns
         ),
-    }
+    })

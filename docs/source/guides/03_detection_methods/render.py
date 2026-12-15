@@ -1,13 +1,15 @@
-"""Render Detection Methods from the scanner's detection settings and findings."""
-
 import base64
 import string
+from collections import Counter
+from pathlib import Path
 
-from docs.scripts.detection_examples import (
-    STRIPE_PREFIXES, DetectionExamples, assignments, evidence, excerpts, scan_views,
+from docs.shared.page import Context, PageData
+from docs.shared.detection_examples import (
+    STRIPE_PREFIXES, DetectionExamples, evidence, excerpts, scan_views,
 )
-from docs.scripts.provider_coverage import CLASSIFICATIONS
-from docs.scripts.scan_output import evidence_excerpt
+from docs.shared.providers import CLASSIFICATIONS
+from docs.shared.samples import VALUES, assignments
+from docs.shared.scan_output import evidence_excerpt
 from secrets_hunter import SecretsHunter, TextSource
 from secrets_hunter.config import DEFAULT_SCAN_OPTIONS
 from secrets_hunter.detection import pem_checks as checks
@@ -236,11 +238,12 @@ def database_scheme_values(scanner: SecretsHunter) -> dict[str, str]:
     }
 
 
-def detection_methods_values(examples: DetectionExamples) -> dict[str, str]:
+def render(context: Context) -> PageData:
+    examples = context.shared.examples
     name, _, _ = examples.context_items[0]
     changed = examples.opaque.replace("m", "!", 1)
     comparisons = f'{name} = "{examples.opaque}"\n{name} = "{changed}"\n'
-    strings = examples.scan_file("values.py", comparisons + examples.values_source)
+    strings = examples.scan_file(VALUES.name, comparisons + examples.values_source)
     candidates = list(assignments(strings.source, strings.views))
 
     short, _ = examples.benchmark_entry(
@@ -249,7 +252,7 @@ def detection_methods_values(examples: DetectionExamples) -> dict[str, str]:
     pem_filename = "keys.pem"
     pem_source, pem_fields = pem_values(examples.scanner, pem_filename, short.value)
     pem = examples.scan_file(pem_filename, pem_source)
-    db = examples.scan_file("database.py")
+    db = examples.scan_fixture(Path(__file__).parent / "fixtures" / "database.py")
     for sample, kind in ((pem, PEM_KEY_KIND), (db, DB_CONNECTION_KIND)):
         ordered = sorted(sample.views, key=lambda view: view.location.line)
         if [(view.kind, view.disposition) for view in ordered] != [
@@ -277,4 +280,10 @@ def detection_methods_values(examples: DetectionExamples) -> dict[str, str]:
         "jwt_json_prefix": JWT_JSON_PREFIX,
         "jwt_finding": evidence_excerpt(jwt_block, EvidenceSection.FACTS, EvidenceSection.MATCHED),
     }
-    return {f"methods_{key}": value for key, value in values.items()}
+    result = {f"methods_{key}": value for key, value in values.items()}
+    counts = Counter(pattern.classification for pattern in examples.catalog.provider_patterns)
+    result["coverage_classification_rows"] = "\n".join(
+        f"| {item.singular} | {counts[kind]} | Recognize {item.purpose}. |"
+        for kind, item in CLASSIFICATIONS.items()
+    )
+    return PageData(examples.shared_values() | context.shared.counts | result)

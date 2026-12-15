@@ -1,12 +1,9 @@
-"""Render Decisions and Confidence from the scanner's evidence and decision traces."""
-
 from itertools import pairwise
-from pathlib import Path
 
-from docs.scripts.detection_examples import (
-    DetectionExamples, FileExample, assignments, evidence, excerpts,
-)
-from docs.scripts.scan_output import evidence_excerpt, excerpt, finding_section, matched_concept
+from docs.shared.page import Context, PageData
+from docs.shared.detection_examples import DetectionExamples, FileExample, evidence, excerpts
+from docs.shared.samples import SAME_VALUE, assignments
+from docs.shared.scan_output import evidence_excerpt, excerpt, finding_section, matched_concept
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.detection.rejection_catalog import EVIDENCE_PRESENTATIONS
 from secrets_hunter.detection.semantics.catalog import ConceptId, EvidenceStrength
@@ -397,12 +394,13 @@ def model_values(examples: DetectionExamples):
     }
 
 
-def decisions_and_confidence_values(examples: DetectionExamples, readme_fixture: Path) -> dict[str, str]:
+def render(context: Context) -> PageData:
+    examples = context.shared.examples
     opaque = examples.opaque
     names = "".join(f'{name} = "{opaque}"\n' if name else f'"{opaque}"\n' for name in ASSIGNMENT_NAMES)
     assignments_sample = examples.scan_file("names.py", names)
 
-    hashes = readme_fixture.read_text(encoding="utf-8").rstrip("\n")
+    hashes = SAME_VALUE.read_text(encoding="utf-8").rstrip("\n")
     digest = next(value for name, value, _ in assignments(hashes) if name == "SESSION_TOKEN")
     assertion = f'self.assertEqual(\n    hashlib.sha1(data).hexdigest(),\n    "{digest}"\n)'
     hash_sample = examples.scan_file("hashes.py", f"{hashes}\n\n{assertion}\n")
@@ -423,4 +421,5 @@ def decisions_and_confidence_values(examples: DetectionExamples, readme_fixture:
         "assertion_source": assertion,
         "surrounding_context_rows": surrounding_context_rows(),
     }
-    return {f"decisions_{key}": value for key, value in values.items()}
+    result = {f"decisions_{key}": value for key, value in values.items()}
+    return PageData(examples.shared_values() | result)

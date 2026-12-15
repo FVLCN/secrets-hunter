@@ -1,16 +1,16 @@
-"""Build and verify the README's Quick Start and scan command examples."""
-
 import ast
 import json
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
-from docs.scripts.scan_examples import (
+from docs.shared.page import Context, PageData
+from docs.shared.samples import SAME_VALUE
+from docs.shared.scan_examples import (
     BASE_BRANCH, BRANCH_REVSET, CI_THRESHOLD, EXAMPLE_DIRECTORY,
     confidence_example, export_examples, option_flag,
 )
-from docs.scripts.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
 from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
 from secrets_hunter.models import Disposition, ScanStatus
@@ -131,19 +131,21 @@ def command_rows(sample, masked_findings, actions, current_args, scan_args, comm
     return "\n".join(f"| {task} | `{command(args)}` |" for task, args in examples)
 
 
-def readme_values(
-    required: set[str], fixture: Path, actions, current_args, scan_args, command
-) -> dict[str, str]:
-    demo_args = scan_args(filesystem.FILE_SOURCE, target=fixture.name)
-    values = {"filename": fixture.name, "demo_command": command(demo_args)}
+def render(context: Context) -> PageData:
+    cli = context.shared.cli
+    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
+    required = context.required
+    current_args = cli.current_args
+    demo_args = scan_args(filesystem.FILE_SOURCE, target=SAME_VALUE.name)
+    values = {"filename": SAME_VALUE.name, "demo_command": command(demo_args)}
     if required.isdisjoint({"demo_source", "demo_findings", "command_rows"}):
-        return values
+        return PageData(values)
 
-    source = fixture.read_text(encoding="utf-8")
+    source = SAME_VALUE.read_text(encoding="utf-8")
     values["demo_source"] = source.rstrip("\n")
     if required.intersection({"demo_findings", "command_rows"}):
         with TemporaryDirectory() as workdir:
-            sample = Path(workdir) / fixture.name
+            sample = Path(workdir) / SAME_VALUE.name
             sample.write_text(source, encoding="utf-8")
             masked = run_scan(sample.parent, demo_args)
             values["demo_findings"] = "".join(masked)
@@ -151,4 +153,4 @@ def readme_values(
                 values["command_rows"] = command_rows(
                     sample, masked, actions, current_args, scan_args, command
                 )
-    return values
+    return PageData(values)

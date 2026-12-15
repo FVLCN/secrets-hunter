@@ -1,5 +1,3 @@
-"""Build and scan the disposable project used in the Run a Scan article."""
-
 import shlex
 import subprocess
 from functools import partial
@@ -8,8 +6,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 
-from docs.scripts.scan_examples import BASE_BRANCH, BRANCH_REVSET, EXAMPLE_DIRECTORY, PYTHON_COMMAND
-from docs.scripts.scan_output import example_environment, excerpt, run_scan
+from docs.shared.page import Context, PageData
+from docs.shared.scan_examples import BASE_BRANCH, BRANCH_REVSET, EXAMPLE_DIRECTORY, PYTHON_COMMAND
+from docs.shared.scan_output import example_environment, excerpt, run_scan
 from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
 
 
@@ -93,10 +92,12 @@ def domain_example(repo, relative_path, capture):
     return {"serve_command": shlex.join(serve_args), "http_excerpt": excerpt(block, "URL:")}
 
 
-def walkthrough_values(scan_args, command, current_args, cases) -> dict[str, str]:
+def render(context: Context) -> PageData:
     from benchmark.fixtures import load_docs_theme_api_key
 
-    entry, body = load_docs_theme_api_key(cases)
+    cli = context.shared.cli
+    scan_args, command, current_args = cli.scan_args, cli.command, cli.current_args
+    entry, body = load_docs_theme_api_key(context.shared.cases)
     relative_path = f"{EXAMPLE_DIRECTORY}/{Path(entry.file).name}"
     values = {"path": relative_path, "source": body.rstrip("\n"), "current_command": command(current_args)}
     with TemporaryDirectory() as workdir:
@@ -115,4 +116,4 @@ def walkthrough_values(scan_args, command, current_args, cases) -> dict[str, str
         capture("directory", filesystem.DIRECTORY_SOURCE, target=Path(relative_path).parent.as_posix())
         values.update(domain_example(repo, relative_path, capture))
         values.update(git_history_example(repo, relative_path, current_args, capture))
-    return {f"walkthrough_{key}": value for key, value in values.items()}
+    return PageData({f"walkthrough_{key}": value for key, value in values.items()})

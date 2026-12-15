@@ -30,14 +30,21 @@ def example_environment() -> dict[str, str]:
     return env
 
 
+def python_environment() -> dict[str, str]:
+    return {
+        **example_environment(),
+        "PYTHONPATH": str(Path(__file__).resolve().parents[2] / "src"),
+        "PYTHONIOENCODING": "utf-8",
+    }
+
+
 def run_scan_command(
     directory: Path, args: list[str], *, expected_exit: int | tuple[int, ...] = 0
 ) -> subprocess.CompletedProcess[str]:
-    source_dir = Path(__file__).resolve().parents[2] / "src"
     result = subprocess.run(
         [sys.executable, "-P", "-m", cli.__name__, *args],
         cwd=directory,
-        env={**example_environment(), "PYTHONPATH": str(source_dir), "PYTHONIOENCODING": "utf-8"},
+        env=python_environment(),
         capture_output=True,
         encoding="utf-8",
     )

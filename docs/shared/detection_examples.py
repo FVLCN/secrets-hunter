@@ -1,7 +1,5 @@
 """Prepare and capture the examples shared by the detection and decision articles."""
 
-import ast
-from collections.abc import Sequence
 from contextlib import contextmanager, redirect_stdout
 from dataclasses import dataclass
 from functools import partial
@@ -9,7 +7,8 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.scripts.scan_output import evidence_excerpt, finding_section, run_scan, split_findings
+from docs.shared.samples import DETECTION_CONFIG, TOKENS, VALUES, assignments
+from docs.shared.scan_output import evidence_excerpt, finding_section, run_scan, split_findings
 from secrets_hunter import ApplicationRuntime, FilesystemSource, SecretsHunter
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.config import DEFAULT_FINDING_PRESENTATION_OPTIONS, DEFAULT_FINDING_SELECTION_OPTIONS
@@ -22,7 +21,6 @@ from secrets_hunter.reporters.finding_selection import select_for_reporting
 from secrets_hunter.reporters.finding_view import FindingView
 
 
-FIXTURES = Path(__file__).parent / "fixtures" / "detection"
 STRIPE_PREFIXES = ("sk_live_", "pk_live_", "price_")
 
 
@@ -60,24 +58,6 @@ def excerpts(blocks: list[str]) -> str:
     return "\n\n".join(evidence_excerpt(block, EvidenceSection.FACTS) for block in blocks)
 
 
-def assignments(source: str, views: Sequence[FindingView] = ()):
-    """Keep source order and include assignments that produced no candidate."""
-    by_line = {view.location.line: view for view in views}
-    if len(by_line) != len(views):
-        raise ValueError("Expected at most one finding per assignment")
-    for node in ast.parse(source).body:
-        view = by_line.pop(node.lineno, None)
-        match node:
-            case ast.Assign(targets=[ast.Name(id=name)], value=ast.Constant(value=str(value))):
-                if view and view.associated_name != name:
-                    raise ValueError(f"Unexpected name for {name} on line {node.lineno}")
-                yield name, value, view
-            case _:
-                raise ValueError(f"Expected a simple string assignment on line {node.lineno}")
-    if by_line:
-        raise ValueError(f"Findings outside example assignments on lines {list(by_line)}")
-
-
 def provider_source(google_key, opaque):
     names = (
         f'github_api_key = "{google_key}"\n'
@@ -105,20 +85,20 @@ class DetectionExamples:
         self.catalog = runtime.semantics.catalog
         self.benchmark_entry = partial(benchmark_entry, cases)
 
-        self.context = self.scan_file("config.py")
+        self.context = self.scan_fixture(DETECTION_CONFIG)
         self.context_items = list(assignments(self.context.source, self.context.views))
         self._validate_context()
         _, self.opaque, _ = self.context_items[0]
 
         # Both articles use the Google key. Only Detection Methods scans values.py.
-        self.values_source = (FIXTURES / "values.py").read_text(encoding="utf-8")
+        self.values_source = VALUES.read_text(encoding="utf-8")
         _, google_key, _ = list(assignments(self.values_source))[-1]
         self.providers = self.scan_file("providers.py", provider_source(google_key, self.opaque))
         if any(view is None for _, _, view in assignments(self.providers.source, self.providers.views)):
             raise ValueError("Expected one finding per assignment in providers.py")
         self.conflict, self.github_api_key, self.github_key, *self.stripe = self.providers.in_source_order()
 
-        self.jwt = self.scan_file("tokens.py")
+        self.jwt = self.scan_fixture(TOKENS)
         jwt, = self.jwt.views
         if jwt.kind != JWT_TOKEN_KIND or jwt.disposition != Disposition.REJECT:
             raise ValueError("Expected a rejected JWT placeholder in tokens.py")
@@ -158,9 +138,10 @@ class DetectionExamples:
             raise ValueError(f"CLI and API findings differ for {self.command(args)}")
         return self.command(args), views, blocks
 
-    def scan_file(self, filename: str, source: str | None = None) -> FileExample:
-        if source is None:
-            source = (FIXTURES / filename).read_text(encoding="utf-8")
+    def scan_fixture(self, path: Path) -> FileExample:
+        return self.scan_file(path.name, path.read_text(encoding="utf-8"))
+
+    def scan_file(self, filename: str, source: str) -> FileExample:
         self.sample(filename, source)
         command, views, blocks = self.capture(filesystem.FILE_SOURCE, filename)
         return FileExample(filename, source, command, views, blocks)

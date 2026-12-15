@@ -1,16 +1,15 @@
-"""Build the CLI reference from the same argument parsers used by the CLI."""
-
 import argparse
 import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.scripts.detection_examples import FIXTURES, assignments
-from docs.scripts.scan_examples import (
+from docs.shared.page import Context, PageData
+from docs.shared.samples import DETECTION_CONFIG, TOKENS, assignments
+from docs.shared.scan_examples import (
     BRANCH_REVSET, CI_THRESHOLD, ExportExample, confidence_example, export_examples, option_flag,
 )
-from docs.scripts.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.app import normalize_argv
 from secrets_hunter.cli.commands import scan, showconfig, train_model
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
@@ -54,13 +53,13 @@ def choices(items) -> str:
 def ci_rows(
     *, baseline_args: list[str], ci_args: list[str], json_export: ExportExample, threshold: int
 ) -> str:
-    config = (FIXTURES / "config.py").read_text(encoding="utf-8")
+    config = DETECTION_CONFIG.read_text(encoding="utf-8")
     opaque, = {value for _, value, _ in assignments(config)}
     examples = [
-        ("config.py", f'{name} = "{opaque}"\n')
+        (DETECTION_CONFIG.name, f'{name} = "{opaque}"\n')
         for name in ("api_key", "github_key", "x")
     ]
-    examples.append(("tokens.py", (FIXTURES / "tokens.py").read_text(encoding="utf-8")))
+    examples.append((TOKENS.name, TOKENS.read_text(encoding="utf-8")))
 
     def capture(directory: Path, args: list[str], output: Path):
         process = run_scan_command(
@@ -184,27 +183,28 @@ def truncation_example_values(
     return values
 
 
-def cli_reference_values(
-    root, subcommands, actions, command, scan_args, *, required: set[str], cli_keys: set[str] | None
-) -> dict[str, str]:
+def render(context: Context) -> PageData:
+    cli, required = context.shared.cli, context.required
     if normalize_argv([]) != [scan.NAME]:
         raise ValueError("CLI Reference assumes scan is the default command")
 
-    values = {}
+    actions, command, scan_args = cli.actions, cli.command, cli.scan_args
+    values = context.shared.cli_values.copy()
     help_commands = []
     pending = {
         f"cli_scan_{spec.dest}": (field, spec)
         for field, spec in SCAN_OPTION_FIELDS
     }
 
-    def document(key, value):
-        if cli_keys is not None and key not in cli_keys:
-            raise ValueError(f"CLI Reference is missing {value} (template key {key})")
-        values[key] = value
+    def document(key, value=None):
+        if value is not None:
+            values[key] = value
+        if key not in required:
+            raise ValueError(f"CLI Reference is missing {values[key]} (template key {key})")
 
     def options(parser, prefix, argv):
         for action in parser._actions:
-            if action is subcommands:
+            if action is cli.subcommands:
                 continue
             key = f"{prefix}_{action.dest}"
             if isinstance(action, argparse._HelpAction):
@@ -229,21 +229,22 @@ def cli_reference_values(
                 continue
             document(key, flags)
             flag = option_flag(action)
-            values[f"{key}_flag"] = flag
+            if prefix != "cli_scan":
+                values[f"{key}_flag"] = flag
             values[f"{key}_usage"] = flag + suffix
             values[f"{key}_default"] = default_cell(action)
             if isinstance(action, argparse._AppendAction):
                 values[f"{key}_repeat"] = "Can be supplied multiple times."
             if key == "cli_scan_source":
                 for source in action.choices:
-                    document(f"cli_source_{source}", source)
+                    document(f"cli_source_{source}")
             elif action.choices:
                 values[f"{key}_choices"] = choices(action.choices)
 
-    options(root, "cli", [])
-    for name, parser in subcommands.choices.items():
+    options(cli.root, "cli", [])
+    for name, parser in cli.subcommands.choices.items():
         prefix = "cli_" + name.replace("-", "_")
-        document(prefix, name)
+        document(prefix)
         options(parser, prefix, [name])
 
     if pending:
@@ -251,27 +252,24 @@ def cli_reference_values(
         raise ValueError(f"CLI is missing scan options: {missing}")
 
     exports = export_examples(actions)
-    ci_args = confidence_example(actions, fail=True)
     if "cli_ci_rows" in required:
         values["cli_ci_rows"] = ci_rows(
             baseline_args=confidence_example(actions, fail=True, threshold=0),
-            ci_args=ci_args,
+            ci_args=cli.ci_args,
             json_export=exports["json_output"],
             threshold=CI_THRESHOLD,
         )
     if any(key.startswith("cli_truncation_") for key in required):
         values.update(truncation_example_values(command, scan_args, values, exports, required))
 
-    return {
+    return PageData({
         **values,
-        "cli_ci_command": command(ci_args),
         "cli_filtered_command": command(confidence_example(actions, fail=False)),
         "cli_export_commands": "\n".join(command(export.args([scan.NAME])) for export in exports.values()),
         "cli_console_match_limit": str(ConsoleReporter.MAX_MATCH_CHARS),
-        "cli_executable": command([]),
         "cli_help_commands": "\n".join(help_commands),
         "cli_default_commands": "\n".join((
-            command([]), command([scan.NAME]), command(scan_args(filesystem.DIRECTORY_SOURCE, target=".")),
+            command([]), command(cli.current_args), command(scan_args(filesystem.DIRECTORY_SOURCE, target=".")),
         )),
         "cli_git_commands": "\n".join((
             command(scan_args(git_history.GIT_SOURCE, git_revset=BRANCH_REVSET)),
@@ -282,6 +280,4 @@ def cli_reference_values(
             for sections in ((), showconfig.SECTIONS[-1:], showconfig.SECTIONS[:2])
         ),
         "cli_training_command": command([train_model.NAME, values["cli_train_model_output_flag"], "model.json"]),
-        "cli_findings_exit": str(FINDINGS_EXIT_CODE),
-        "cli_threshold": str(CI_THRESHOLD),
-    }
+    })
