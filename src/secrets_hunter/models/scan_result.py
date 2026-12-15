@@ -12,6 +12,18 @@ class ScanStatus(StrEnum):
     FAILED = "failed"
     ABORTED = "aborted"
 
+    @property
+    def description(self) -> str:
+        return _SCAN_STATUS_DESCRIPTIONS[self]
+
+
+_SCAN_STATUS_DESCRIPTIONS = {
+    ScanStatus.COMPLETE: "Every item succeeded or was skipped. There were no failures.",
+    ScanStatus.PARTIAL: "The scan was incomplete, but at least one item succeeded or was skipped.",
+    ScanStatus.FAILED: "The scan was incomplete and no item succeeded or was skipped.",
+    ScanStatus.ABORTED: "The scan stopped early after cancellation or interruption. Some findings may be available.",
+}
+
 
 class ScanFailureKind(StrEnum):
     SOURCE = "source"
