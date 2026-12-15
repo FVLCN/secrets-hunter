@@ -9,6 +9,8 @@
 ## Reference
 
 1. [CLI Reference](cli-reference.md)
+2. [Configuration Reference](configuration-reference.md)
+3. [Python API Reference](python-api-reference.md)
 
 ## Appendices
 

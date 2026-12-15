@@ -111,7 +111,7 @@ See [Detection Methods](https://docs.fvlcn.dev/secrets-hunter/detection-methods/
 | `--source-timeout` | `5.0` | Positive finite number | Timeout in seconds for HTTP requests and Git commands. |
 | `--log-level` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` and `CRITICAL` | Minimum logging level. |
 
-See **Configuration Reference** for supported configuration settings and examples.
+See [Configuration Reference](https://docs.fvlcn.dev/secrets-hunter/configuration-reference/) for supported configuration settings and examples.
 
 ### Reporting
 

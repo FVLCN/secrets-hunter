@@ -105,7 +105,7 @@ ${cli_scan_max_source_bytes_row}
 ${cli_scan_source_timeout_row}
 | ${cli_scan_log_level} | ${cli_scan_log_level_default} | ${cli_scan_log_level_choices} | Minimum logging level. |
 
-See **Configuration Reference** for supported configuration settings and examples.
+See [Configuration Reference](${page_configuration_reference_url}) for supported configuration settings and examples.
 
 ### Reporting
 

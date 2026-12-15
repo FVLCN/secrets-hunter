@@ -22,12 +22,14 @@ FIXTURE = DOCS / "scripts" / "fixtures" / "same-value" / "config.py"
 sys.path[:0] = [str(ROOT / "src"), str(ROOT), str(ROOT / ".github" / "scripts")]
 from docs.scripts.assignment_patterns import assignment_patterns_values
 from docs.scripts.cli_reference import cli_reference_values
+from docs.scripts.configuration_reference import configuration_reference_values
 from docs.scripts.decision_rules import decision_rules_values
 from docs.scripts.decisions_and_confidence import decisions_and_confidence_values
 from docs.scripts.detection_examples import detection_examples
 from docs.scripts.detection_methods import detection_methods_values
 from docs.scripts.installation import installation_values
 from docs.scripts.provider_coverage import provider_coverage_values
+from docs.scripts.python_api_reference import python_api_reference_values
 from docs.scripts.readme_examples import readme_values
 from docs.scripts.run_a_scan import walkthrough_values
 from docs.scripts.scan_examples import build_scan_args, format_command, option_flag
@@ -126,6 +128,10 @@ def template_values(
 
     if walkthrough:
         values.update(walkthrough_values(scan_args, command, current_args, cases))
+    if any(key.startswith("configuration_") for key in required):
+        values.update(configuration_reference_values(actions, scan_args, command))
+    if any(key.startswith("api_") for key in required):
+        values.update(python_api_reference_values())
     downloads = {}
     if any(key.startswith("reports_") for key in required):
         report_values, downloads = working_with_reports_values(actions, scan_args, command)

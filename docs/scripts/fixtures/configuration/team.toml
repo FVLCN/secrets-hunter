@@ -1,0 +1,8 @@
+remove_ignore_files = ["CHANGELOG.md"]
+remove_ignore_extensions = [".lock"]
+remove_ignore_dirs = ["build"]
+
+[ignore]
+files = ["generated.json"]
+extensions = [".map"]
+dirs = ["vendor"]
