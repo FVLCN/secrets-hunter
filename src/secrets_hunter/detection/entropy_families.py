@@ -32,10 +32,6 @@ class EntropyFamilyDefinition:
     def maximum(self) -> float:
         return max(alphabet.max_entropy for alphabet in self.alphabets)
 
-    @property
-    def cli_dest(self) -> str:
-        return self.cli_flag.removeprefix("--").replace("-", "_")
-
     def __post_init__(self) -> None:
         if not self.alphabets:
             raise ValueError(f"No alphabets for entropy family {self.family}")

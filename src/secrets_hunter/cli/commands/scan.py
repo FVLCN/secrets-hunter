@@ -20,12 +20,12 @@ from secrets_hunter.config import (
     FindingSelectionOptions,
     ScanOptions
 )
+from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
 from secrets_hunter.config.validation import (
     FindingPresentationOptionsValidator,
     FindingSelectionOptionsValidator,
     ScanOptionsValidator
 )
-from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 from secrets_hunter.models import Disposition, Finding, ScanResult
 from secrets_hunter.reporters.console_reporter import ConsoleReporter
 from secrets_hunter.reporters.finding_presentation import present_findings
@@ -105,17 +105,10 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
 
 
 def create_scan_options(args: argparse.Namespace) -> ScanOptions:
-    thresholds = {
-        definition.option_name: getattr(args, definition.cli_dest)
-        for definition in ENTROPY_FAMILIES
-    }
-    return ScanOptions(
-        **thresholds,
-        min_string_length=args.min_length,
-        max_workers=args.workers,
-        max_source_bytes=args.max_source_bytes,
-        source_timeout_seconds=args.source_timeout
-    )
+    return ScanOptions(**{
+        field.name: getattr(args, spec.dest)
+        for field, spec in SCAN_OPTION_FIELDS
+    })
 
 
 def create_finding_selection_options(

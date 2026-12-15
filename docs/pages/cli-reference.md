@@ -103,19 +103,13 @@ See [Detection Methods](https://docs.fvlcn.dev/secrets-hunter/detection-methods/
 
 ### Execution
 
-| Option | Default | Description |
-|---|---:|---|
-| `--config FILE` | — | Apply a TOML configuration overlay. Can be supplied multiple times. |
-| `--workers` | `4` | Number of parallel workers. |
-| `--max-source-bytes` | `10485760` | Maximum size in bytes for HTTP response bodies, Git blobs and applicable Git command output. |
-| `--source-timeout` | `5.0` | Timeout in seconds for HTTP requests and Git commands. |
-| `--log-level` | `INFO` | Minimum logging level. |
-
-Worker counts and byte limits must be positive integers. The maximum number of workers is the greater of `4` and twice the CPU count.
-
-The source timeout must be a positive, finite number.
-
-Available logging levels are `DEBUG`, `INFO`, `WARNING`, `ERROR` and `CRITICAL`.
+| Option | Default | Accepted values | Description |
+|---|---:|---|---|
+| `--config FILE` | — | TOML file | Apply a configuration overlay. Can be supplied multiple times. |
+| `--workers` | `4` | Positive integer up to the greater of the default and 2 × CPU count | Number of parallel workers. |
+| `--max-source-bytes` | `10485760` | Positive integer | Maximum size in bytes for HTTP response bodies, Git blobs and applicable Git command output. |
+| `--source-timeout` | `5.0` | Positive finite number | Timeout in seconds for HTTP requests and Git commands. |
+| `--log-level` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` and `CRITICAL` | Minimum logging level. |
 
 See **Configuration Reference** for supported configuration settings and examples.
 

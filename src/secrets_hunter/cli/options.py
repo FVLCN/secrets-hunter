@@ -2,10 +2,9 @@ import argparse
 
 from secrets_hunter.config import (
     DEFAULT_FINDING_PRESENTATION_OPTIONS,
-    DEFAULT_FINDING_SELECTION_OPTIONS,
-    DEFAULT_SCAN_OPTIONS
+    DEFAULT_FINDING_SELECTION_OPTIONS
 )
-from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
+from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
 
 from .defaults import (
     DEFAULT_FAIL_ON_FINDINGS,
@@ -76,49 +75,14 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
             metavar="FILE",
             help=f"export results to {extension.upper()} file",
         )
-    for definition in ENTROPY_FAMILIES:
+    for field, spec in SCAN_OPTION_FIELDS:
         parser.add_argument(
-            definition.cli_flag,
-            type=float,
-            default=definition.default,
-            help=f"{definition.family.value} entropy threshold (default: {definition.default})"
+            spec.flag,
+            dest=spec.dest,
+            type=field.type,
+            default=field.default,
+            help=f"{spec.description} {spec.accepted} (default: %(default)s)",
         )
-    parser.add_argument(
-        "--min-length",
-        type=int,
-        default=DEFAULT_SCAN_OPTIONS.min_string_length,
-        help=(
-            "minimum string length "
-            f"(default: {DEFAULT_SCAN_OPTIONS.min_string_length})"
-        )
-    )
-    parser.add_argument(
-        "--workers",
-        type=int,
-        default=DEFAULT_SCAN_OPTIONS.max_workers,
-        help=(
-            "number of parallel workers "
-            f"(default: {DEFAULT_SCAN_OPTIONS.max_workers})"
-        )
-    )
-    parser.add_argument(
-        "--max-source-bytes",
-        type=int,
-        default=DEFAULT_SCAN_OPTIONS.max_source_bytes,
-        help=(
-            "maximum in-memory source or Git output size in bytes "
-            f"(default: {DEFAULT_SCAN_OPTIONS.max_source_bytes})"
-        )
-    )
-    parser.add_argument(
-        "--source-timeout",
-        type=float,
-        default=DEFAULT_SCAN_OPTIONS.source_timeout_seconds,
-        help=(
-            "source I/O timeout in seconds "
-            f"(default: {DEFAULT_SCAN_OPTIONS.source_timeout_seconds})"
-        )
-    )
     parser.add_argument(
         "--log-level",
         type=str,

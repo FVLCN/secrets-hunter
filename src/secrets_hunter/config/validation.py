@@ -1,13 +1,9 @@
-import math
-import os
 from pathlib import Path
 
-from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
 from secrets_hunter.models import RejectionKind
 
 from .settings import (
-    DEFAULT_SCAN_OPTIONS,
-    MAX_WORKERS_MULTIPLIER,
+    SCAN_OPTION_FIELDS,
     FindingPresentationOptions,
     FindingSelectionOptions,
     ScanOptions
@@ -116,56 +112,8 @@ class ScanOptionsValidator:
         if not isinstance(options, ScanOptions):
             raise TypeError("scan_options must be a ScanOptions instance")
 
-        for definition in ENTROPY_FAMILIES:
-            name = definition.option_name
-            value = getattr(options, name)
-            if isinstance(value, bool) or not isinstance(value, (int, float)):
-                raise TypeError(f"{name} must be a number")
-            if not 0.0 <= value <= definition.maximum:
-                raise ValueError(f"{name} must be between 0.0 and {definition.maximum}")
-
-        if (
-            isinstance(options.min_string_length, bool)
-            or not isinstance(options.min_string_length, int)
-        ):
-            raise TypeError("min_string_length must be an integer")
-
-        if options.min_string_length <= 0:
-            raise ValueError("min_string_length must be greater than zero")
-
-        if isinstance(options.max_workers, bool) or not isinstance(options.max_workers, int):
-            raise TypeError("max_workers must be an integer")
-
-        if options.max_workers <= 0:
-            raise ValueError("max_workers must be greater than zero")
-
-        max_workers = max(
-            DEFAULT_SCAN_OPTIONS.max_workers,
-            (os.cpu_count() or 1) * MAX_WORKERS_MULTIPLIER
-        )
-        if options.max_workers > max_workers:
-            raise ValueError(f"max_workers cannot exceed {max_workers}")
-
-        if (
-            isinstance(options.max_source_bytes, bool)
-            or not isinstance(options.max_source_bytes, int)
-        ):
-            raise TypeError("max_source_bytes must be an integer")
-
-        if options.max_source_bytes <= 0:
-            raise ValueError("max_source_bytes must be greater than zero")
-
-        if (
-            isinstance(options.source_timeout_seconds, bool)
-            or not isinstance(options.source_timeout_seconds, (int, float))
-        ):
-            raise TypeError("source_timeout_seconds must be a number")
-
-        if (
-            not math.isfinite(float(options.source_timeout_seconds))
-            or options.source_timeout_seconds <= 0
-        ):
-            raise ValueError("source_timeout_seconds must be finite and greater than zero")
+        for field, spec in SCAN_OPTION_FIELDS:
+            spec.validate(field.name, getattr(options, field.name))
 
 
 class FindingSelectionOptionsValidator:

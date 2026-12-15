@@ -15,9 +15,7 @@ from secrets_hunter.cli.app import normalize_argv
 from secrets_hunter.cli.commands import scan, showconfig, train_model
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
 from secrets_hunter.cli.source_adapters import filesystem, git_history
-from secrets_hunter.config.settings import MAX_WORKERS_MULTIPLIER
-from secrets_hunter.detection.entropy_families import ENTROPY_FAMILIES
-from secrets_hunter.detection.patterns.values import HEX
+from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
 from secrets_hunter.models import Disposition, ScanStatus
 from secrets_hunter.reporters.console_reporter import ConsoleReporter
 from secrets_hunter.reporters.finding_presentation import (
@@ -194,8 +192,10 @@ def cli_reference_values(
 
     values = {}
     help_commands = []
-    pending_entropy = {f"cli_scan_{family.cli_dest}": family for family in ENTROPY_FAMILIES}
-    entropy_rows = []
+    pending = {
+        f"cli_scan_{spec.dest}": (field, spec)
+        for field, spec in SCAN_OPTION_FIELDS
+    }
 
     def document(key, value):
         if cli_keys is not None and key not in cli_keys:
@@ -217,18 +217,15 @@ def cli_reference_values(
             metavar = action.metavar or METAVARS.get(key)
             suffix = f" {metavar}" if metavar else ""
             flags = ", ".join(f"`{flag}{suffix}`" for flag in action.option_strings)
-            if key in pending_entropy:
-                family = pending_entropy.pop(key)
-                if family.cli_flag not in action.option_strings or action.default != family.default:
-                    raise ValueError(f"CLI does not match entropy definition for {family.cli_flag}")
-                names = join_labels([
-                    alphabet.name.lower() if alphabet is HEX else alphabet.name
-                    for alphabet in family.alphabets
-                ])
-                entropy_rows.append(
-                    f"| {flags} | {default_cell(action)} | 0–{family.maximum} | "
-                    f"Minimum entropy for {names} candidates, in bits per character. |"
+            if key in pending:
+                field, spec = pending.pop(key)
+                if spec.flag not in action.option_strings or action.default != field.default:
+                    raise ValueError(f"CLI does not match ScanOptions for {spec.flag}")
+                document(
+                    f"{key}_row",
+                    f"| {flags} | {default_cell(action)} | {spec.accepted} | {spec.description} |"
                 )
+                values[key] = flags
                 continue
             document(key, flags)
             flag = option_flag(action)
@@ -249,10 +246,9 @@ def cli_reference_values(
         document(prefix, name)
         options(parser, prefix, [name])
 
-    if pending_entropy:
-        missing = ", ".join(family.cli_flag for family in pending_entropy.values())
-        raise ValueError(f"CLI is missing entropy options: {missing}")
-    document("cli_entropy_options", "\n".join(entropy_rows))
+    if pending:
+        missing = ", ".join(spec.flag for _, spec in pending.values())
+        raise ValueError(f"CLI is missing scan options: {missing}")
 
     exports = export_examples(actions)
     ci_args = confidence_example(actions, fail=True)
@@ -286,7 +282,6 @@ def cli_reference_values(
             for sections in ((), showconfig.SECTIONS[-1:], showconfig.SECTIONS[:2])
         ),
         "cli_training_command": command([train_model.NAME, values["cli_train_model_output_flag"], "model.json"]),
-        "cli_worker_multiplier": "twice" if MAX_WORKERS_MULTIPLIER == 2 else f"{MAX_WORKERS_MULTIPLIER} times",
         "cli_findings_exit": str(FINDINGS_EXIT_CODE),
         "cli_threshold": str(CI_THRESHOLD),
     }

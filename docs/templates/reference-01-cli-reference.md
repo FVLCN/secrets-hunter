@@ -85,8 +85,9 @@ Domain scans request a predefined set of paths under the supplied base URL. Secr
 
 | Option | Default | Accepted values | Description |
 |---|---:|---|---|
-${cli_entropy_options}
-| ${cli_scan_min_length} | ${cli_scan_min_length_default} | Positive integer | Minimum length for unquoted strings and values split from inline assignments. |
+${cli_scan_hex_entropy_row}
+${cli_scan_b64_entropy_row}
+${cli_scan_min_length_row}
 
 Known patterns can identify values below the entropy thresholds.
 
@@ -96,19 +97,13 @@ See [Detection Methods](${page_detection_methods_url}) for how minimum lengths a
 
 ### Execution
 
-| Option | Default | Description |
-|---|---:|---|
-| ${cli_scan_config} | ${cli_scan_config_default} | Apply a TOML configuration overlay. ${cli_scan_config_repeat} |
-| ${cli_scan_workers} | ${cli_scan_workers_default} | Number of parallel workers. |
-| ${cli_scan_max_source_bytes} | ${cli_scan_max_source_bytes_default} | Maximum size in bytes for HTTP response bodies, Git blobs and applicable Git command output. |
-| ${cli_scan_source_timeout} | ${cli_scan_source_timeout_default} | Timeout in seconds for HTTP requests and Git commands. |
-| ${cli_scan_log_level} | ${cli_scan_log_level_default} | Minimum logging level. |
-
-Worker counts and byte limits must be positive integers. The maximum number of workers is the greater of ${cli_scan_workers_default} and ${cli_worker_multiplier} the CPU count.
-
-The source timeout must be a positive, finite number.
-
-Available logging levels are ${cli_scan_log_level_choices}.
+| Option | Default | Accepted values | Description |
+|---|---:|---|---|
+| ${cli_scan_config} | ${cli_scan_config_default} | TOML file | Apply a configuration overlay. ${cli_scan_config_repeat} |
+${cli_scan_workers_row}
+${cli_scan_max_source_bytes_row}
+${cli_scan_source_timeout_row}
+| ${cli_scan_log_level} | ${cli_scan_log_level_default} | ${cli_scan_log_level_choices} | Minimum logging level. |
 
 See **Configuration Reference** for supported configuration settings and examples.
 
