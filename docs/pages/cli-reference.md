@@ -30,7 +30,7 @@ secrets-hunter train-model --help
 
 ## scan
 
-Scan a file, directory, Git history or domain.
+Scan files, directories, staged changes, Git history or domains.
 
 ```text
 secrets-hunter scan [options]
@@ -57,17 +57,18 @@ For a walkthrough of each source, see [Run a Scan](https://docs.fvlcn.dev/secret
 |---|---|---|
 | `file` | Existing file | `--target` is required. |
 | `directory` | Existing directory | Defaults to the current directory. |
-| `git` | Local repository, directory or file | `--revset` is required. The target defaults to the current directory. |
+| `git` | Local repository, directory or file | Choose exactly one of `--staged` and `--revset`. The target defaults to the current directory. |
 | `domain` | Hostname or HTTP(S) URL | `--target` is required. Hostnames without a scheme use HTTPS. |
 
-### Git history
+### Git
 
 These options require `--source git`.
 
 | Option | Default | Description |
 |---|---|---|
-| `--revset REVSET` | Required | Git revision expression selecting the commits to scan. |
-| `--max-count N` | Unlimited | Limit the number of selected commits. Must be a positive integer. |
+| `--staged` | Off | Scan changes staged for the next commit. See [Integration Templates](https://docs.fvlcn.dev/secrets-hunter/integration-templates/) for a pre-commit hook. |
+| `--revset REVSET` | — | Git revision expression selecting the commits to scan. |
+| `--max-count N` | Unlimited | Limit the number of selected commits. Requires `--revset` and a positive integer. |
 
 ```bash
 secrets-hunter scan --source git --revset main..HEAD

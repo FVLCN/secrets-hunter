@@ -11,6 +11,7 @@
 
 ## Appendices
 
-1. [Provider Coverage](provider-coverage.md)
-2. [Decision Rules](decision-rules.md)
-3. [Assignment Patterns](assignment-patterns.md)
+1. [Integration Templates](integration-templates.md)
+2. [Provider Coverage](provider-coverage.md)
+3. [Decision Rules](decision-rules.md)
+4. [Assignment Patterns](assignment-patterns.md)

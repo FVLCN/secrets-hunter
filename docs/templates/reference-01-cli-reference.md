@@ -27,7 +27,7 @@ ${cli_help_commands}
 
 ## ${cli_scan}
 
-Scan a file, directory, Git history or domain.
+Scan files, directories, staged changes, Git history or domains.
 
 ```text
 ${cli_executable} ${cli_scan} [options]
@@ -52,17 +52,18 @@ For a walkthrough of each source, see [Run a Scan](${page_run_a_scan_url}).
 |---|---|---|
 | `${cli_source_file}` | Existing file | `${cli_scan_target_flag}` is required. |
 | `${cli_source_directory}` | Existing directory | Defaults to the current directory. |
-| `${cli_source_git}` | Local repository, directory or file | `${cli_scan_git_revset_flag}` is required. The target defaults to the current directory. |
+| `${cli_source_git}` | Local repository, directory or file | Choose exactly one of `${cli_scan_git_staged_flag}` and `${cli_scan_git_revset_flag}`. The target defaults to the current directory. |
 | `${cli_source_domain}` | Hostname or HTTP(S) URL | `${cli_scan_target_flag}` is required. Hostnames without a scheme use HTTPS. |
 
-### Git history
+### Git
 
 These options require `${cli_scan_source_flag} ${cli_source_git}`.
 
 | Option | Default | Description |
 |---|---|---|
-| ${cli_scan_git_revset} | Required | Git revision expression selecting the commits to scan. |
-| ${cli_scan_git_max_count} | ${cli_scan_git_max_count_default} | Limit the number of selected commits. Must be a positive integer. |
+| ${cli_scan_git_staged} | ${cli_scan_git_staged_default} | Scan changes staged for the next commit. See [Integration Templates](${page_integration_templates_url}) for a pre-commit hook. |
+| ${cli_scan_git_revset} | ${cli_scan_git_revset_default} | Git revision expression selecting the commits to scan. |
+| ${cli_scan_git_max_count} | ${cli_scan_git_max_count_default} | Limit the number of selected commits. Requires `${cli_scan_git_revset_flag}` and a positive integer. |
 
 ```bash
 ${cli_git_commands}
