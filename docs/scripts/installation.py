@@ -15,6 +15,7 @@ def installation_values(project, executable: str, version_flag: str, scan_args) 
     minimum = re.fullmatch(r">=\s*(\d+(?:\.\d+)*)", requirement)
     repository = project["urls"]["Repository"].rstrip("/").removesuffix(".git")
     repository_path = urlsplit(repository).path.strip("/")
+    raw_repository_url = f"https://raw.githubusercontent.com/{repository_path}/main"
     pip_install = [PYTHON_COMMAND, "-m", "pip", "install"]
     venv_dir = ".venv"
     image = image_reference(repository_path)
@@ -22,7 +23,8 @@ def installation_values(project, executable: str, version_flag: str, scan_args) 
     docker_scan_target = "/scan"
     docker_scan = shlex.join([image, *scan_args(filesystem.DIRECTORY_SOURCE, target=docker_scan_target)])
     return dict(
-        badges_url=f"https://raw.githubusercontent.com/{repository_path}/main/badges",
+        raw_repository_url=raw_repository_url,
+        badges_url=f"{raw_repository_url}/badges",
         python_command=PYTHON_COMMAND,
         python_requirement=f"{minimum[1]} or newer" if minimum else requirement,
         install_command=shlex.join([*pip_install, project["name"]]),

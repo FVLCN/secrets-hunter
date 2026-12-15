@@ -14,6 +14,7 @@ DOCS = Path(__file__).resolve().parents[1]
 ROOT = DOCS.parent
 TEMPLATES = DOCS / "templates"
 PAGES = DOCS / "pages"
+REPORTS = DOCS / "examples" / "reports"
 GROUPS = ("guides", "reference", "appendices")
 FIXTURE = DOCS / "scripts" / "fixtures" / "same-value" / "config.py"
 
@@ -30,6 +31,7 @@ from docs.scripts.provider_coverage import provider_coverage_values
 from docs.scripts.readme_examples import readme_values
 from docs.scripts.run_a_scan import walkthrough_values
 from docs.scripts.scan_examples import build_scan_args, format_command, option_flag
+from docs.scripts.working_with_reports import working_with_reports_values
 from secrets_hunter import cli, load_application_runtime
 from secrets_hunter.cli.commands import scan
 from secrets_hunter.cli.source_adapters import filesystem
@@ -71,7 +73,9 @@ def article_templates() -> list[tuple[str, int, str, Path]]:
     return sorted(articles)
 
 
-def template_values(required: set[str], cli_keys: set[str] | None) -> dict[str, str]:
+def template_values(
+    required: set[str], cli_keys: set[str] | None
+) -> tuple[dict[str, str], dict[str, str]]:
     with (ROOT / "pyproject.toml").open("rb") as stream:
         project = tomllib.load(stream)["project"]
     entry_point = f"{cli.__name__}:{cli.main.__name__}"
@@ -122,13 +126,18 @@ def template_values(required: set[str], cli_keys: set[str] | None) -> dict[str, 
 
     if walkthrough:
         values.update(walkthrough_values(scan_args, command, current_args, cases))
+    downloads = {}
+    if any(key.startswith("reports_") for key in required):
+        report_values, downloads = working_with_reports_values(actions, scan_args, command)
+        values.update(report_values)
+        values["reports_url"] = f"{values['raw_repository_url']}/{REPORTS.relative_to(ROOT).as_posix()}"
     if any(key.startswith("assignments_") for key in required):
         values.update(assignment_patterns_values())
     coverage = any(key.startswith("coverage_") for key in required)
     rules = any(key.startswith("rules_") for key in required)
     examples_needed = methods or decisions or any(key.startswith("detection_") for key in required)
     if not (coverage or rules or examples_needed):
-        return values
+        return values, downloads
 
     runtime = load_application_runtime() if examples_needed else None
     catalog = runtime.semantics.catalog if runtime is not None else load_semantic_catalog()
@@ -143,7 +152,7 @@ def template_values(required: set[str], cli_keys: set[str] | None) -> dict[str, 
                 values.update(detection_methods_values(examples))
             if decisions:
                 values.update(decisions_and_confidence_values(examples, FIXTURE))
-    return values
+    return values, downloads
 
 
 class UnknownPreviewPage(ValueError):
@@ -198,11 +207,13 @@ def render_outputs(preview: str | None = None) -> dict[Path, str]:
     if preview is None and cli_keys is None:
         raise ValueError(f"Missing CLI Reference template for {cli_page.name}")
     values = {}
+    outputs = {}
     if required or cli_keys is not None:
-        values = template_values(required, cli_keys)
+        values, downloads = template_values(required, cli_keys)
+        if preview is None:
+            outputs.update({REPORTS / name: text for name, text in downloads.items()})
         for _, _, slug, _ in articles:
             values[f"page_{slug.replace('-', '_')}_url"] = f"{values['docs_url'].rstrip('/')}/{slug}/"
-    outputs = {}
     for path, template in templates.items():
         try:
             outputs[path] = template.substitute(values)
@@ -232,9 +243,9 @@ def main() -> int:
                 print(f"Out of date: {path.relative_to(ROOT)}", file=sys.stderr)
             return int(bool(changed or obsolete))
 
-        PAGES.mkdir(exist_ok=True)
         with TemporaryDirectory(dir=DOCS) as workdir:
             for path, text in changed.items():
+                path.parent.mkdir(parents=True, exist_ok=True)
                 staged = Path(workdir) / path.name
                 staged.write_bytes(text.encode("utf-8"))
                 staged.replace(path)

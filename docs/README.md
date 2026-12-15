@@ -11,7 +11,7 @@ python docs/scripts/generate.py                      # Write all pages and the i
 python docs/scripts/generate.py --check              # Verify saved output byte for byte
 ```
 
-Use `--preview` alone for the project README or `--preview CONTENTS` for the index. Commit template changes and generated Markdown together.
+Use `--preview` alone for the project README or `--preview CONTENTS` for the index. Generation and `--check` also cover the [JSON](examples/reports/results.json) and [SARIF](examples/reports/results.sarif) downloads for Working with Reports. Commit template changes and generated files together.
 
 ## Adding a page
 

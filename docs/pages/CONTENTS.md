@@ -4,6 +4,7 @@
 2. [Run a Scan](run-a-scan.md)
 3. [Detection Methods](detection-methods.md)
 4. [Decisions and Confidence](decisions-and-confidence.md)
+5. [Working with Reports](working-with-reports.md)
 
 ## Reference
 

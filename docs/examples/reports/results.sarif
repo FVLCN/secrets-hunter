@@ -1,0 +1,299 @@
+{
+    "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/master/Schemata/sarif-schema-2.1.0.json",
+    "version": "2.1.0",
+    "runs": [
+        {
+            "tool": {
+                "driver": {
+                    "name": "fvlcn_secrets_hunter",
+                    "informationUri": "https://github.com/FVLCN/secrets-hunter",
+                    "version": "0.9.0"
+                }
+            },
+            "invocations": [
+                {
+                    "executionSuccessful": true,
+                    "exitCode": 0,
+                    "properties": {
+                        "scanStatus": "complete"
+                    },
+                    "toolExecutionNotifications": []
+                }
+            ],
+            "results": [
+                {
+                    "ruleId": "high_entropy_base64",
+                    "message": {
+                        "text": "High Entropy Base64 String found in config.py"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "config.py"
+                                },
+                                "region": {
+                                    "startLine": 1,
+                                    "snippet": {
+                                        "text": "***MASKED***"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "properties": {
+                        "title": "Hardcoded api key at config.py:1",
+                        "matched_signals": [
+                            {
+                                "concept_id": "auth_system_target",
+                                "display_name": "Auth system target",
+                                "strength": "strong",
+                                "source": "var_name",
+                                "evidence": "api",
+                                "text": "Auth system target [strong] \u00b7 Name \u2014 api"
+                            },
+                            {
+                                "concept_id": "key_credential",
+                                "display_name": "Key credential",
+                                "strength": "strong",
+                                "source": "var_name",
+                                "evidence": "api_key",
+                                "text": "Key credential     [strong] \u00b7 Name \u2014 api_key"
+                            },
+                            {
+                                "concept_id": "key_credential",
+                                "display_name": "Key credential",
+                                "strength": "weak",
+                                "source": "var_name",
+                                "evidence": "key",
+                                "text": "Key credential     [weak]   \u00b7 Name \u2014 key"
+                            }
+                        ],
+                        "model_signals": [],
+                        "facts": [
+                            {
+                                "name": "high_entropy",
+                                "display_name": "High entropy in value",
+                                "evidence": "5.00 bits/char >= 4.25 base64 threshold",
+                                "text": "High entropy in value (5.00 bits/char >= 4.25 base64 threshold)",
+                                "details": {
+                                    "bits_per_character": 5.0,
+                                    "threshold": 4.25,
+                                    "entropy_family": "base64"
+                                }
+                            }
+                        ],
+                        "finding_kind": {
+                            "id": "high_entropy_base64",
+                            "display_name": "High Entropy Base64 String"
+                        },
+                        "match": "***MASKED***",
+                        "detection_method": "entropy",
+                        "confidence": 95,
+                        "disposition": "report",
+                        "associated_name": "api_key",
+                        "location": {
+                            "kind": "file",
+                            "path": "config.py",
+                            "line": 1
+                        },
+                        "severity": "CRITICAL",
+                        "confidence_reasoning": "credential and secret-target evidence"
+                    }
+                },
+                {
+                    "ruleId": "high_entropy_base64",
+                    "message": {
+                        "text": "High Entropy Base64 String found in config.py"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "config.py"
+                                },
+                                "region": {
+                                    "startLine": 2,
+                                    "snippet": {
+                                        "text": "***MASKED***"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "properties": {
+                        "title": "Hardcoded value at config.py:2",
+                        "matched_signals": [
+                            {
+                                "concept_id": "generic_assignment_name",
+                                "display_name": "Generic assignment name",
+                                "strength": "strong",
+                                "source": "var_name",
+                                "evidence": "value",
+                                "text": "Generic assignment name [strong] \u00b7 Name \u2014 value"
+                            }
+                        ],
+                        "model_signals": [
+                            {
+                                "concept_id": "test_fixture",
+                                "display_name": "Test fixture",
+                                "probability": 0.4947,
+                                "decision_gate": "fixture context",
+                                "decision_threshold": 0.8,
+                                "threshold_hit": false,
+                                "text": "Test fixture       [\u2587\u2587\u2587\u2587\u2587\u00b7\u00b7\u00b7\u00b7\u00b7] 49%"
+                            },
+                            {
+                                "concept_id": "key_credential",
+                                "display_name": "Key credential",
+                                "probability": 0.3225,
+                                "decision_gate": "credential context",
+                                "decision_threshold": 0.7,
+                                "threshold_hit": false,
+                                "text": "Key credential     [\u2587\u2587\u2587\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7] 32%"
+                            },
+                            {
+                                "concept_id": "token_credential",
+                                "display_name": "Token credential",
+                                "probability": 0.2531,
+                                "decision_gate": "credential context",
+                                "decision_threshold": 0.7,
+                                "threshold_hit": false,
+                                "text": "Token credential   [\u2587\u2587\u2587\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7] 25%"
+                            },
+                            {
+                                "concept_id": "identifier_context",
+                                "display_name": "Identifier context",
+                                "probability": 0.1283,
+                                "decision_gate": "identifier context",
+                                "decision_threshold": 0.8,
+                                "threshold_hit": false,
+                                "text": "Identifier context [\u2587\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7] 13%"
+                            }
+                        ],
+                        "facts": [
+                            {
+                                "name": "high_entropy",
+                                "display_name": "High entropy in value",
+                                "evidence": "5.00 bits/char >= 4.25 base64 threshold",
+                                "text": "High entropy in value (5.00 bits/char >= 4.25 base64 threshold)",
+                                "details": {
+                                    "bits_per_character": 5.0,
+                                    "threshold": 4.25,
+                                    "entropy_family": "base64"
+                                }
+                            }
+                        ],
+                        "finding_kind": {
+                            "id": "high_entropy_base64",
+                            "display_name": "High Entropy Base64 String"
+                        },
+                        "match": "***MASKED***",
+                        "detection_method": "entropy",
+                        "confidence": 45,
+                        "disposition": "review",
+                        "associated_name": "value",
+                        "location": {
+                            "kind": "file",
+                            "path": "config.py",
+                            "line": 2
+                        },
+                        "severity": "MEDIUM",
+                        "confidence_reasoning": "assigned high-entropy value"
+                    }
+                },
+                {
+                    "ruleId": "high_entropy_base64",
+                    "message": {
+                        "text": "High Entropy Base64 String found in config.py"
+                    },
+                    "locations": [
+                        {
+                            "physicalLocation": {
+                                "artifactLocation": {
+                                    "uri": "config.py"
+                                },
+                                "region": {
+                                    "startLine": 3,
+                                    "snippet": {
+                                        "text": "***MASKED***"
+                                    }
+                                }
+                            }
+                        }
+                    ],
+                    "properties": {
+                        "title": "Hardcoded asset integrity at config.py:3",
+                        "matched_signals": [
+                            {
+                                "concept_id": "hash_artifact",
+                                "display_name": "Hash artifact",
+                                "strength": "strong",
+                                "source": "var_name",
+                                "evidence": "integrity",
+                                "text": "Hash artifact             [strong] \u00b7 Name \u2014 integrity"
+                            },
+                            {
+                                "concept_id": "ordinary_identifier_words",
+                                "display_name": "Ordinary identifier words",
+                                "strength": "weak",
+                                "source": "var_name",
+                                "evidence": "asset",
+                                "text": "Ordinary identifier words [weak]   \u00b7 Name \u2014 asset"
+                            }
+                        ],
+                        "model_signals": [
+                            {
+                                "concept_id": "test_fixture",
+                                "display_name": "Test fixture",
+                                "probability": 0.615,
+                                "decision_gate": "fixture context",
+                                "decision_threshold": 0.8,
+                                "threshold_hit": false,
+                                "text": "Test fixture            [\u2587\u2587\u2587\u2587\u2587\u2587\u00b7\u00b7\u00b7\u00b7] 61%"
+                            },
+                            {
+                                "concept_id": "generic_assignment_name",
+                                "display_name": "Generic assignment name",
+                                "probability": 0.1518,
+                                "decision_gate": null,
+                                "decision_threshold": null,
+                                "threshold_hit": null,
+                                "text": "Generic assignment name [\u2587\u2587\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7] 15%"
+                            }
+                        ],
+                        "facts": [
+                            {
+                                "name": "high_entropy",
+                                "display_name": "High entropy in value",
+                                "evidence": "5.00 bits/char >= 4.25 base64 threshold",
+                                "text": "High entropy in value (5.00 bits/char >= 4.25 base64 threshold)",
+                                "details": {
+                                    "bits_per_character": 5.0,
+                                    "threshold": 4.25,
+                                    "entropy_family": "base64"
+                                }
+                            }
+                        ],
+                        "finding_kind": {
+                            "id": "high_entropy_base64",
+                            "display_name": "High Entropy Base64 String"
+                        },
+                        "match": "***MASKED***",
+                        "detection_method": "entropy",
+                        "confidence": 5,
+                        "disposition": "reject",
+                        "associated_name": "asset_integrity",
+                        "location": {
+                            "kind": "file",
+                            "path": "config.py",
+                            "line": 3
+                        },
+                        "severity": "INFO",
+                        "confidence_reasoning": "non-secret artifact evidence"
+                    }
+                }
+            ]
+        }
+    ]
+}
