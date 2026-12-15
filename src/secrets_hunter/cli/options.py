@@ -30,12 +30,19 @@ def add_config_option(parser: argparse.ArgumentParser) -> None:
 
 
 def add_scan_options(parser: argparse.ArgumentParser) -> None:
-    parser.add_argument(
+    git_selection = parser.add_mutually_exclusive_group()
+    git_selection.add_argument(
         "--revset",
         dest="git_revset",
         type=str,
         metavar="REVSET",
-        help="git revision expression to scan (required for --source git)"
+        help="scan commits selected by a git revision expression (requires --source git)"
+    )
+    git_selection.add_argument(
+        "--staged",
+        dest="git_staged",
+        action="store_true",
+        help="scan changes staged for the next commit (requires --source git)"
     )
     parser.add_argument(
         "--max-count",
@@ -43,7 +50,7 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
         type=int,
         default=None,
         metavar="N",
-        help="limit commits selected by --revset (requires --source git)"
+        help="limit the number of commits to scan (requires --revset)"
     )
     parser.add_argument(
         "--skip-tls-verify",

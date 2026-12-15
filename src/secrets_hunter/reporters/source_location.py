@@ -1,5 +1,6 @@
 from secrets_hunter.models import (
     FileLocation,
+    GitIndexLocation,
     GitLocation,
     HttpLocation,
     SourceLocation,
@@ -8,6 +9,8 @@ from secrets_hunter.models import (
 
 
 def format_source_location(location: SourceLocation) -> str:
+    if isinstance(location, GitIndexLocation):
+        return f"{location.display_path}:{location.line}"
     return f"{location.locator}:{location.line}"
 
 
@@ -15,7 +18,7 @@ def source_location_kind(location: SourceLocation) -> str:
     if isinstance(location, FileLocation):
         return "file"
 
-    if isinstance(location, GitLocation):
+    if isinstance(location, (GitLocation, GitIndexLocation)):
         return "git"
 
     if isinstance(location, HttpLocation):
@@ -35,6 +38,13 @@ def source_location_to_dict(
     if isinstance(location, FileLocation):
         return {
             "path": location.path,
+            "line": location.line
+        }
+
+    if isinstance(location, GitIndexLocation):
+        return {
+            "path": location.path,
+            "staged": True,
             "line": location.line
         }
 

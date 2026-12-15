@@ -81,6 +81,8 @@ def validate(parser: argparse.ArgumentParser, args: argparse.Namespace) -> None:
         if args.source != GIT_SOURCE:
             if args.git_revset is not None:
                 raise ValueError(f"--revset requires --source {GIT_SOURCE}")
+            if args.git_staged:
+                raise ValueError(f"--staged requires --source {GIT_SOURCE}")
             if args.git_max_count is not None:
                 raise ValueError(f"--max-count requires --source {GIT_SOURCE}")
         if args.skip_tls_verify and args.source != DOMAIN_SOURCE:

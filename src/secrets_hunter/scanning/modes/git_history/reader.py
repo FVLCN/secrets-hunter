@@ -1,8 +1,11 @@
+import os
+from dataclasses import dataclass
 from pathlib import Path
 
 from secrets_hunter.detection.patterns.git_references import (
-    GIT_COMMIT_SHA_RE,
     GIT_DIFF_HUNK_RE,
+    GIT_OBJECT_ID_RE,
+    GIT_RAW_DIFF_HEADER_RE,
 )
 
 from secrets_hunter.scanning.cancellation import (
@@ -18,8 +21,26 @@ from secrets_hunter.scanning.read_result import (
 from secrets_hunter.scanning.modes.git_history.process import GitProcessRunner
 
 
+REGULAR_FILE_MODES = frozenset({"100644", "100755"})
+ADDED_LINE_DIFF_OPTIONS = (
+    "--no-color",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--text",
+    "--unified=0",
+    "--inter-hunk-context=0",
+)
+
+
+@dataclass(frozen=True)
+class StagedChange:
+    repo_rel_path: str
+    old_blob: str | None
+    new_blob: str
+
+
 class GitHistoryReader:
-    """Read commit-selected file blobs from a git repository."""
+    """Read file blobs from Git history or the index."""
 
     CONTROL_OUTPUT_BYTES = 64 * 1024
 
@@ -28,15 +49,28 @@ class GitHistoryReader:
         target: Path,
         max_source_bytes: int,
         source_timeout_seconds: float,
-        cancellation: ScanCancellation
+        cancellation: ScanCancellation,
+        *,
+        staged: bool = False
     ) -> None:
-        self.target = Path(target).resolve()
+        if staged:
+            target = Path(os.path.abspath(target))
+            for cwd in (target, *target.parents):
+                if not cwd.is_symlink() and cwd.is_dir():
+                    break
+            else:
+                raise OperationalScanError(f"Cannot locate Git repository for {target}")
+            self.target = cwd.resolve() / target.relative_to(cwd)
+        else:
+            self.target = Path(target).resolve()
+            cwd = self._git_cwd()
+
         self.max_source_bytes = max_source_bytes
         self.process_runner = GitProcessRunner(
             source_timeout_seconds,
             cancellation
         )
-        self._repo_root = self._find_repo_root(self._git_cwd())
+        self._repo_root = self._find_repo_root(cwd)
 
     @property
     def repo_root(self) -> Path:
@@ -81,14 +115,70 @@ class GitHistoryReader:
             if path
         ]
 
+    def list_staged_changes(self) -> list[StagedChange]:
+        raw = self._run_git_bytes([
+            "diff", "--cached", "--raw", "-z", "--no-abbrev",
+            "--find-renames", "--ita-invisible-in-index",
+            "--no-color", "--no-ext-diff", "--no-textconv", "--"
+        ])
+        if not raw:
+            return []
+        if not raw.endswith(b"\0"):
+            raise OperationalScanError("Truncated staged Git diff")
+
+        fields = iter(raw[:-1].split(b"\0"))
+        changes = []
+        for header in fields:
+            match = GIT_RAW_DIFF_HEADER_RE.fullmatch(
+                header.decode("ascii", errors="replace")
+            )
+            if match is None:
+                raise OperationalScanError("Invalid staged Git diff header")
+
+            old_mode, new_mode, old_oid, new_oid, status = match.groups()
+            path = next(fields, None)
+            if path and status in {"R", "C"}:
+                path = next(fields, None)
+            if not path:
+                raise OperationalScanError("Missing path in staged Git diff")
+
+            if status == "U":
+                raise OperationalScanError(f"Unmerged path: {os.fsdecode(path)}")
+            if status == "D" or new_mode not in REGULAR_FILE_MODES:
+                continue
+
+            old_blob = None
+            if old_mode in REGULAR_FILE_MODES and status not in {"A", "C"}:
+                old_blob = old_oid
+            if old_blob != new_oid:
+                changes.append(StagedChange(os.fsdecode(path), old_blob, new_oid))
+
+        return changes
+
     def read_blob(
         self,
         commit_sha: str,
         repo_rel_path: str
     ) -> SourceBytes | SourceCancelled | SourceReadFailure:
         self._validate_commit_sha(commit_sha)
-        object_spec = f"{commit_sha}:{repo_rel_path}"
+        return self._read_blob(
+            f"{commit_sha}:{repo_rel_path}",
+            ["show", "--end-of-options"]
+        )
 
+    def read_blob_by_oid(
+        self,
+        oid: str
+    ) -> SourceBytes | SourceCancelled | SourceReadFailure:
+        if not GIT_OBJECT_ID_RE.fullmatch(oid):
+            raise ValueError(f"Invalid Git blob ID: {oid!r}")
+        return self._read_blob(oid, ["cat-file", "blob"])
+
+    def _read_blob(
+        self,
+        object_spec: str,
+        command: list[str]
+    ) -> SourceBytes | SourceCancelled | SourceReadFailure:
         try:
             blob_size = int(self._run_git_text([
                 "cat-file",
@@ -107,11 +197,7 @@ class GitHistoryReader:
             )
 
         try:
-            body = self._run_git_bytes([
-                "show",
-                "--end-of-options",
-                object_spec
-            ])
+            body = self._run_git_bytes([*command, object_spec])
         except ScanCancelledError:
             return SourceCancelled()
         except OperationalScanError as error:
@@ -131,19 +217,33 @@ class GitHistoryReader:
         diff = self._run_git_text([
             "diff-tree",
             "--root",
-            "--unified=0",
-            "--no-ext-diff",
             "--no-renames",
-            "-p",
+            *ADDED_LINE_DIFF_OPTIONS,
             "--end-of-options",
             commit_sha,
             "--",
             repo_rel_path
         ])
 
+        return self._parse_added_lines(diff)
+
+    def staged_added_lines(self, change: StagedChange) -> set[int] | None:
+        """None selects the whole file. An empty set selects no lines."""
+        if change.old_blob is None:
+            return None
+
+        diff = self._run_git_text([
+            "diff",
+            *ADDED_LINE_DIFF_OPTIONS,
+            "--end-of-options", change.old_blob, change.new_blob, "--"
+        ])
+        return self._parse_added_lines(diff)
+
+    @staticmethod
+    def _parse_added_lines(diff: str) -> set[int]:
         added_lines: set[int] = set()
 
-        for line in diff.splitlines():
+        for line in diff.split("\n"):
             match = GIT_DIFF_HUNK_RE.match(line)
 
             if not match:
@@ -183,12 +283,12 @@ class GitHistoryReader:
         return self.target if self.target.is_dir() else self.target.parent
 
     def _find_repo_root(self, cwd: Path) -> Path:
-        output = self._run_git_text(
+        output = self._run_git_bytes(
             ["rev-parse", "--show-toplevel"],
             cwd=cwd,
             max_output_bytes=self.CONTROL_OUTPUT_BYTES
         )
-        return Path(output).resolve()
+        return Path(os.fsdecode(output.removesuffix(b"\n"))).resolve()
 
     def _run_git_text(
         self,
@@ -216,5 +316,5 @@ class GitHistoryReader:
 
     @staticmethod
     def _validate_commit_sha(commit_sha: str) -> None:
-        if not GIT_COMMIT_SHA_RE.fullmatch(commit_sha):
+        if not GIT_OBJECT_ID_RE.fullmatch(commit_sha):
             raise ValueError(f"invalid git commit sha: {commit_sha!r}")

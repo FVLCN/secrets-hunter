@@ -1,3 +1,4 @@
+import os
 import subprocess
 
 from dataclasses import dataclass, field
@@ -61,10 +62,14 @@ class GitProcessRunner:
             raise ScanCancelledError()
 
         command = ["git", *args]
+        # GIT_DIFF_OPTS overrides the explicit --unified=0 used for added-line selection.
+        env = os.environ.copy()
+        env.pop("GIT_DIFF_OPTS", None)
         try:
             process = subprocess.Popen(
                 command,
                 cwd=cwd,
+                env=env,
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
                 stderr=subprocess.PIPE,

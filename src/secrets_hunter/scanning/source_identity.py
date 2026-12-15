@@ -3,6 +3,7 @@ from pathlib import Path
 
 from secrets_hunter.models import (
     FileLocation,
+    GitIndexLocation,
     GitLocation,
     HttpLocation,
     SourceLocation,
@@ -20,6 +21,14 @@ class SourceIdentity:
         return cls(
             display_label=label,
             location=TextLocation(label=label, line=1)
+        )
+
+    @classmethod
+    def for_staged_blob(cls, repo_rel_path: str) -> "SourceIdentity":
+        location = GitIndexLocation(path=repo_rel_path, line=1)
+        return cls(
+            display_label=f"staged:{location.display_path}",
+            location=location
         )
 
     @classmethod

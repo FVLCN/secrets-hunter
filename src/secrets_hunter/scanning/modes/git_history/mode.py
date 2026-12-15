@@ -13,6 +13,19 @@ from .scanner import GitHistoryScanner
 def validate_git_history_source(source: GitHistorySource) -> None:
     validate_path_target(source.target)
 
+    if not isinstance(source.staged, bool):
+        raise TypeError("staged must be a boolean")
+
+    if source.staged:
+        if source.revset is not None:
+            raise ValueError("staged and revset are mutually exclusive")
+        if source.max_count is not None:
+            raise ValueError("max_count requires a revset")
+        return
+
+    if source.revset is None:
+        raise ValueError("revset is required unless staged=True")
+
     if not isinstance(source.revset, str):
         raise TypeError("revset must be a string")
 
@@ -48,6 +61,9 @@ def create_git_history_scanner(
 def describe_git_history_source(
     source: GitHistorySource
 ) -> SourceParameters:
+    if source.staged:
+        return {"target": str(source.target), "staged": True}
+
     return {
         "target": str(source.target),
         "revset": source.revset,

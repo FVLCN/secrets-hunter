@@ -19,4 +19,9 @@ ACTION_COMMIT_SHA_RE = re.compile(r"[a-fA-F0-9]{40}")
 COMMENT_VALUE_REFERENCE_PATTERN = r"(?<!\w){value}(?!\w)"
 GPG_KEY_ID_RE = re.compile(r"(?:0x)?(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{16}|[0-9a-fA-F]{40}|[0-9a-fA-F]{64})!?\Z")
 GIT_DIFF_HUNK_RE = re.compile(r"@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@")
-GIT_COMMIT_SHA_RE = re.compile(r"\A(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
+GIT_OBJECT_ID_RE = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})")
+GIT_RAW_DIFF_HEADER_RE = re.compile(
+    r":([0-7]{6}) ([0-7]{6}) "
+    rf"({GIT_OBJECT_ID_RE.pattern}) ({GIT_OBJECT_ID_RE.pattern}) "
+    r"([ACDMRTU])[0-9]*"
+)

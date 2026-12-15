@@ -118,7 +118,9 @@ class SourceScanner:
     def scan(
         self,
         lines: Iterable[str] | None,
-        source: SourceIdentity
+        source: SourceIdentity,
+        *,
+        selected_lines: set[int] | None = None
     ) -> ScanResult:
         findings: list[Finding] = []
         display_label = source.display_label
@@ -146,13 +148,16 @@ class SourceScanner:
                         aborted=True
                     )
 
-                findings.extend(
-                    self.detection_engine.scan_fragment(
-                        source_fragment,
-                        source.location,
-                        context_provider=context_provider
+                if selected_lines is None or not selected_lines.isdisjoint(
+                    range(source_fragment.start_line, source_fragment.end_line + 1)
+                ):
+                    findings.extend(
+                        self.detection_engine.scan_fragment(
+                            source_fragment,
+                            source.location,
+                            context_provider=context_provider
+                        )
                     )
-                )
                 self.control.progress.source_progress(
                     display_label,
                     source_fragment.end_line

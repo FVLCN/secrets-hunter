@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 
@@ -20,8 +20,9 @@ class FilesystemSource(ScanSource):
 @dataclass(frozen=True)
 class GitHistorySource(ScanSource):
     target: str | Path
-    revset: str
+    revset: str | None = None
     max_count: int | None = None
+    staged: bool = field(default=False, kw_only=True)
 
 
 @dataclass(frozen=True)

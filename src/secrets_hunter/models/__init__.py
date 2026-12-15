@@ -21,6 +21,7 @@ from .rejection import (
 from .semantic_analysis import SemanticAnalysisResult
 from .source_location import (
     FileLocation,
+    GitIndexLocation,
     GitLocation,
     HttpLocation,
     SourceLocation,
@@ -37,6 +38,7 @@ __all__ = [
     'Finding',
     'FindingKind',
     'FileLocation',
+    'GitIndexLocation',
     'GitLocation',
     'HttpLocation',
     'DetectionMethod',

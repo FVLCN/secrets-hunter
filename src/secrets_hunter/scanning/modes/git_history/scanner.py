@@ -1,8 +1,9 @@
 import logging
 
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import partial
+from io import StringIO
 from pathlib import Path
 from typing import assert_never, override
 
@@ -20,14 +21,17 @@ from secrets_hunter.scanning.read_result import (
 )
 from secrets_hunter.scanning.scanner import BaseScanner
 from secrets_hunter.scanning.session import ScanSession
-from secrets_hunter.scanning.source_identity import SourcePathResolver
+from secrets_hunter.scanning.source_identity import SourceIdentity, SourcePathResolver
 from secrets_hunter.scanning.text_reader import SourceTextReader
 from secrets_hunter.scanning.work import (
     ScanWorkEvent,
     ScanWorkItem,
     ScanWorkPlan
 )
-from secrets_hunter.scanning.modes.git_history.reader import GitHistoryReader
+from secrets_hunter.scanning.modes.git_history.reader import (
+    GitHistoryReader,
+    StagedChange
+)
 
 logger = logging.getLogger(__name__)
 
@@ -46,7 +50,7 @@ class GitHistoryScanner(BaseScanner):
         content_validator: TextContentValidator,
         source_text_reader: SourceTextReader,
         target: str,
-        revset: str,
+        revset: str | None,
         max_count: int | None = None
     ) -> None:
         super().__init__(session)
@@ -64,13 +68,13 @@ class GitHistoryScanner(BaseScanner):
             self.target_path,
             self.session.options.max_source_bytes,
             self.session.options.source_timeout_seconds,
-            self.session.control.cancellation
+            self.session.control.cancellation,
+            staged=self.revset is None
         )
         source_path_resolver = SourcePathResolver.for_target(
             git_reader.repo_root
         )
 
-        logger.info(f"Collecting commits from git revset {self.revset!r}...")
         events = tuple(
             self._work_events(git_reader, source_path_resolver)
         )
@@ -90,6 +94,14 @@ class GitHistoryScanner(BaseScanner):
             if self.session.control.cancellation.cancelled:
                 raise ScanCancelledError()
 
+            if isinstance(blob, StagedChange):
+                source = SourceIdentity.for_staged_blob(blob.repo_rel_path)
+                yield ScanWorkItem(
+                    label=source.display_label,
+                    run=partial(self._scan_staged_blob, git_reader, source, blob)
+                )
+                continue
+
             yield ScanWorkItem(
                 label=f"{blob.commit_sha[:12]}:{blob.repo_rel_path}",
                 run=partial(
@@ -104,7 +116,19 @@ class GitHistoryScanner(BaseScanner):
     def iter_git_blobs(
         self,
         git_reader: GitHistoryReader
-    ) -> Iterator[GitBlobRef]:
+    ) -> Iterator[GitBlobRef | StagedChange]:
+        if self.revset is None:
+            logger.info("Collecting staged Git changes...")
+            for change in git_reader.list_staged_changes():
+                path = Path(change.repo_rel_path)
+                if not (git_reader.repo_root / path).is_relative_to(git_reader.target):
+                    continue
+                if self.path_filter.is_ignored_path(path):
+                    continue
+                yield change
+            return
+
+        logger.info(f"Collecting commits from git revset {self.revset!r}...")
         commits = git_reader.list_commits(self.revset, max_count=self.max_count)
 
         if not commits:
@@ -120,13 +144,11 @@ class GitHistoryScanner(BaseScanner):
 
                 yield GitBlobRef(commit_sha, repo_rel_path)
 
-    def scan_git_blob(
+    def _read_text_blob(
         self,
-        git_reader: GitHistoryReader,
-        source_path_resolver: SourcePathResolver,
-        commit_sha: str,
-        repo_rel_path: str
-    ) -> ScanResult:
+        read: Callable[[], SourceBytes | SourceCancelled | SourceReadFailure],
+        label: str
+    ) -> bytes | ScanResult:
         if self.session.control.cancellation.cancelled:
             return ScanResult(
                 total_items=1,
@@ -134,9 +156,11 @@ class GitHistoryScanner(BaseScanner):
                 aborted=True
             )
 
-        read_result = git_reader.read_blob(commit_sha, repo_rel_path)
+        read_result = read()
 
-        if self.session.control.cancellation.cancelled:
+        if self.session.control.cancellation.cancelled or isinstance(
+            read_result, SourceCancelled
+        ):
             return ScanResult(
                 total_items=1,
                 attempted_items=1,
@@ -148,18 +172,8 @@ class GitHistoryScanner(BaseScanner):
                 total_items=1,
                 attempted_items=1,
                 failures=(
-                    ScanFailure(
-                        label=f"{commit_sha[:12]}:{repo_rel_path}",
-                        message=read_result.message
-                    ),
+                    ScanFailure(label=label, message=read_result.message),
                 )
-            )
-
-        if isinstance(read_result, SourceCancelled):
-            return ScanResult(
-                total_items=1,
-                attempted_items=1,
-                aborted=True
             )
 
         if not isinstance(read_result, SourceBytes):
@@ -173,9 +187,55 @@ class GitHistoryScanner(BaseScanner):
                 successful_items=1
             )
 
+        return blob
+
+    def _git_lines(self, blob: bytes) -> Iterator[str]:
+        # Git counts only LF as a line break when numbering hunks.
+        lines = StringIO(blob.decode("utf-8", errors="replace"), newline="\n")
+        return self.source_text_reader.safe_lines(lines)
+
+    def _scan_staged_blob(
+        self,
+        git_reader: GitHistoryReader,
+        source: SourceIdentity,
+        change: StagedChange
+    ) -> ScanResult:
+        blob = self._read_text_blob(
+            partial(git_reader.read_blob_by_oid, change.new_blob),
+            source.display_label
+        )
+        if isinstance(blob, ScanResult):
+            return blob
+
+        added_lines = git_reader.staged_added_lines(change)
+        if self.session.control.cancellation.cancelled:
+            raise ScanCancelledError()
+        if added_lines is not None and not added_lines:
+            return ScanResult(total_items=1, attempted_items=1, successful_items=1)
+
+        return self.session.source_scanner.scan(
+            self._git_lines(blob),
+            source,
+            selected_lines=added_lines
+        )
+
+    def scan_git_blob(
+        self,
+        git_reader: GitHistoryReader,
+        source_path_resolver: SourcePathResolver,
+        commit_sha: str,
+        repo_rel_path: str
+    ) -> ScanResult:
+        blob = self._read_text_blob(
+            partial(git_reader.read_blob, commit_sha, repo_rel_path),
+            f"{commit_sha[:12]}:{repo_rel_path}"
+        )
+        if isinstance(blob, ScanResult):
+            return blob
+
         display_path = git_reader.repo_root / repo_rel_path
         result = self.session.source_scanner.scan(
-            self.source_text_reader.bytes_to_lines(blob),
+            self._git_lines(blob),
             source_path_resolver.identify_git_blob(
                 display_path,
                 commit_sha

@@ -1,12 +1,18 @@
 import json
 import logging
+import os
 import re
 
 from http import HTTPStatus
-from urllib.parse import urlsplit
+from urllib.parse import quote_from_bytes, urlsplit
 
 from secrets_hunter import __version__
-from secrets_hunter.models import ScanFailure, ScanFailureKind, ScanResult
+from secrets_hunter.models import (
+    GitIndexLocation,
+    ScanFailure,
+    ScanFailureKind,
+    ScanResult
+)
 from secrets_hunter.reporters.finding_view import FindingView
 from secrets_hunter.reporters.source_location import (
     source_location_kind,
@@ -92,6 +98,12 @@ class SARIFReporter:
         results = []
         for finding in findings:
             location = finding.location
+            if isinstance(location, GitIndexLocation):
+                display_path = location.display_path
+                artifact_uri = quote_from_bytes(os.fsencode(location.path))
+            else:
+                display_path = artifact_uri = location.locator
+
             serialized_location = source_location_to_dict(location)
             semantic_analysis = (
                 finding.semantic_analysis.to_dict()
@@ -101,15 +113,12 @@ class SARIFReporter:
             result = {
                 "ruleId": finding.kind.id,
                 "message": {
-                    "text": (
-                        f"{finding.kind.display_name} found in "
-                        f"{location.locator}"
-                    )
+                    "text": f"{finding.kind.display_name} found in {display_path}"
                 },
                 "locations": [{
                     "physicalLocation": {
                         "artifactLocation": {
-                            "uri": location.locator
+                            "uri": artifact_uri
                         },
                         "region": {
                             "startLine": location.line,

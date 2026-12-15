@@ -1,6 +1,6 @@
 from enum import StrEnum
 
-from secrets_hunter.models import GitLocation, HttpLocation
+from secrets_hunter.models import GitIndexLocation, GitLocation, HttpLocation
 from secrets_hunter.reporters.console_base import BaseConsoleReporter
 from secrets_hunter.reporters.finding_view import FindingView
 from secrets_hunter.reporters.semantic_analysis_view import SemanticConceptView
@@ -125,6 +125,8 @@ class ConsoleReporter(BaseConsoleReporter):
             location = f.location
             if isinstance(location, GitLocation):
                 lines.append(f"    Commit:     {location.commit_sha}")
+            elif isinstance(location, GitIndexLocation):
+                lines.append("    Source:     Git index (staged)")
 
             if isinstance(location, HttpLocation):
                 lines.append(f"    URL:        {location.effective_url}")

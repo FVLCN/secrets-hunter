@@ -60,6 +60,29 @@ class GitLocation(SourceLocation):
 
 
 @dataclass(frozen=True, kw_only=True)
+class GitIndexLocation(SourceLocation):
+    path: str
+
+    def __post_init__(self) -> None:
+        super().__post_init__()
+        # Git allows filenames consisting entirely of whitespace.
+        if not isinstance(self.path, str):
+            raise TypeError("path must be a string")
+        if not self.path:
+            raise ValueError("path must not be empty")
+
+    @property
+    def locator(self) -> str:
+        return self.path
+
+    @property
+    def display_path(self) -> str:
+        if not self.path.isprintable() or self.path != self.path.strip():
+            return repr(self.path)
+        return self.path
+
+
+@dataclass(frozen=True, kw_only=True)
 class HttpLocation(SourceLocation):
     requested_url: str
     effective_url: str
