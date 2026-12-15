@@ -1,6 +1,8 @@
+import io
 import json
 import tempfile
 import unittest
+from contextlib import redirect_stdout
 from pathlib import Path
 
 from secrets_hunter.config import (
@@ -10,8 +12,9 @@ from secrets_hunter.config import (
 )
 from secrets_hunter.models import (
     Decision, DetectionMethod, Disposition, Fact, Finding, FindingKind,
-    GitLocation, HttpLocation, RuleActivation, ScanResult, SemanticAnalysisResult,
+    GitIndexLocation, GitLocation, HttpLocation, RuleActivation, ScanResult, SemanticAnalysisResult,
 )
+from secrets_hunter.reporters.console_reporter import ConsoleReporter
 from secrets_hunter.reporters.finding_presentation import present_findings
 from secrets_hunter.reporters.finding_selection import select_for_reporting
 from secrets_hunter.reporters.json_reporter import JSONReporter
@@ -106,6 +109,30 @@ class TestReporters(unittest.TestCase):
                 "effective_url": EFFECTIVE, "line": 8,
             }),
         ])
+
+    def test_staged_console_and_sarif_preserve_path_and_mask_value(self):
+        path = "src/key #1\n.env"
+        finding = make_finding(GitIndexLocation(path=path, line=3))
+        views = present_findings([finding], DEFAULT_FINDING_PRESENTATION_OPTIONS)
+        with redirect_stdout(io.StringIO()) as output:
+            ConsoleReporter.format_report(views)
+        console = output.getvalue()
+        self.assertIn(f"{path!r}:3", console)
+        self.assertIn("Git index (staged)", console)
+        self.assertNotIn("Commit:", console)
+        self.assertNotIn(MARKER, console)
+
+        report = self.export_sarif((finding,))
+        result, = report["runs"][0]["results"]
+        physical = result["locations"][0]["physicalLocation"]
+        self.assertEqual(physical["artifactLocation"]["uri"], "src/key%20%231%0A.env")
+        self.assertEqual(physical["region"]["startLine"], 3)
+        self.assertEqual(physical["region"]["snippet"]["text"], "***MASKED***")
+        self.assertEqual(result["properties"]["match"], "***MASKED***")
+        self.assertEqual(result["properties"]["location"], {
+            "kind": "git", "path": path, "staged": True, "line": 3,
+        })
+        self.assertNotIn(MARKER, json.dumps(report))
 
     def test_default_masking_and_explicit_reveal_in_both_exports(self):
         fact = Fact(

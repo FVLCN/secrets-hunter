@@ -4,7 +4,7 @@ from unittest.mock import ANY, Mock
 
 from secrets_hunter.detection.engine import DetectionEngine
 from secrets_hunter.detection.fragmenter.lines_reader import PEMAwareLinesReader
-from secrets_hunter.detection.fragmenter.models import SourceFragment
+from secrets_hunter.detection.fragmenter.models import SourceContext, SourceFragment
 from secrets_hunter.models import Finding, ScanFailure, ScanResult, ScanSkip
 from secrets_hunter.scanning.cancellation import ScanCancellation
 from secrets_hunter.scanning.content_safety import DEFAULT_CONTENT_SAFETY_POLICY
@@ -38,6 +38,28 @@ class TestSourceScanner(unittest.TestCase):
             context_provider=ANY,
         )
         return result
+
+    def test_selected_line_keeps_unchanged_context(self):
+        lines = ["before\n", "changed\n", "after\n"]
+        contexts = []
+
+        def detect(fragment, location, *, context_provider):
+            contexts.append(context_provider())
+            return []
+
+        self.engine.scan_fragment.side_effect = detect
+        self.scanner.scan(lines, self.source, selected_lines={2})
+        self.engine.scan_fragment.assert_called_once_with(
+            SourceFragment(lines[1], 2, 2), self.source.location, context_provider=ANY,
+        )
+        self.assertEqual(contexts, [SourceContext("".join(lines), 1)])
+
+    def test_selected_body_line_scans_the_whole_pem_once(self):
+        pem = ["-----BEGIN PRIVATE KEY-----\n", "body\n", "-----END PRIVATE KEY-----\n"]
+        self.scanner.scan(["before\n", *pem, "after\n"], self.source, selected_lines={3})
+        self.engine.scan_fragment.assert_called_once_with(
+            SourceFragment("".join(pem), 2, 4), self.source.location, context_provider=ANY,
+        )
 
     def test_preserves_finding_at_end_of_source(self):
         result = self.scan([FIRST_LINE])

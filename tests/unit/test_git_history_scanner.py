@@ -2,19 +2,20 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
 
+from secrets_hunter import BUILTIN_SCAN_MODE_REGISTRY, GitHistorySource
 from secrets_hunter.config import DEFAULT_SCAN_OPTIONS
 from secrets_hunter.models import Finding, GitLocation, ScanFailure, ScanResult
 from secrets_hunter.scanning.cancellation import ScanCancellation, ScanCancelledError
 from secrets_hunter.scanning.content_safety import DEFAULT_CONTENT_SAFETY_POLICY
 from secrets_hunter.scanning.content_validator import TextContentValidator
 from secrets_hunter.scanning.control import ScanControl
-from secrets_hunter.scanning.modes.git_history.reader import GitHistoryReader
+from secrets_hunter.scanning.modes.git_history.reader import GitHistoryReader, StagedChange
 from secrets_hunter.scanning.modes.git_history.scanner import GitBlobRef, GitHistoryScanner
 from secrets_hunter.scanning.path_filter import PathFilter
 from secrets_hunter.scanning.progress import NullScanProgressObserver
 from secrets_hunter.scanning.read_result import SourceBytes, SourceReadFailure
 from secrets_hunter.scanning.session import ScanSession
-from secrets_hunter.scanning.source_identity import SourcePathResolver
+from secrets_hunter.scanning.source_identity import SourceIdentity, SourcePathResolver
 from secrets_hunter.scanning.source_scanner import SourceScanner
 from secrets_hunter.scanning.text_reader import SourceTextReader
 
@@ -48,6 +49,31 @@ class TestGitHistoryScanner(unittest.TestCase):
         return self.scanner.scan_git_blob(
             self.reader, SourcePathResolver(self.root), COMMIT, ".env",
         )
+
+    def test_python_git_source_rejects_invalid_selectors(self):
+        for source, error in (
+            (GitHistorySource("."), ValueError),
+            (GitHistorySource(".", staged=1), TypeError),
+            (GitHistorySource(".", "HEAD", staged=True), ValueError),
+            (GitHistorySource(".", staged=True, max_count=1), ValueError),
+        ):
+            with self.subTest(source=source), self.assertRaises(error):
+                BUILTIN_SCAN_MODE_REGISTRY.bind(source).validate()
+
+    def test_cancellation_after_staged_diff_precedes_empty_result(self):
+        change = StagedChange("config.js", COMMIT, "b" * 40)
+        source = SourceIdentity.for_staged_blob(change.repo_rel_path)
+        self.reader.read_blob_by_oid.return_value = SourceBytes(b"unchanged\n")
+
+        def cancel_after_diff(_change):
+            self.scanner.session.control.cancellation.cancel()
+            return set()
+
+        self.reader.staged_added_lines.side_effect = cancel_after_diff
+        with self.assertRaises(ScanCancelledError):
+            self.scanner._scan_staged_blob(self.reader, source, change)
+        self.reader.read_blob_by_oid.assert_called_once_with(change.new_blob)
+        self.source_scanner.scan.assert_not_called()
 
     def test_empty_plan_forwards_revset_and_limit(self):
         self.reader.list_commits.return_value = []
@@ -96,7 +122,10 @@ class TestGitHistoryScanner(unittest.TestCase):
         self.reader.list_added_lines.assert_not_called()
 
     def test_scan_git_blob_filters_findings_by_added_lines(self):
-        self.reader.read_blob.return_value = SourceBytes(b"one\ntwo\nthree\n")
+        expected_lines = ["one\rpart\u2028tail\n", "two\r\n", "three\n"]
+        self.reader.read_blob.return_value = SourceBytes(
+            "".join(expected_lines).encode("utf-8")
+        )
         location = GitLocation(path=".env", commit_sha=COMMIT, line=1)
         findings = tuple(Mock(spec=Finding, location=location.at_line(n)) for n in (1, 2, 3))
         self.source_scanner.scan.return_value = ScanResult(
@@ -115,7 +144,7 @@ class TestGitHistoryScanner(unittest.TestCase):
                 ))
                 self.source_scanner.scan.assert_called_once()
                 lines, source = self.source_scanner.scan.call_args.args
-                self.assertEqual(list(lines), ["one\n", "two\n", "three\n"])
+                self.assertEqual(list(lines), expected_lines)
                 self.assertEqual(source.location, location)
                 self.assertEqual(source.display_label, str(self.root / ".env"))
 

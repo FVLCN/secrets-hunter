@@ -298,13 +298,20 @@ class TestCLIParse(unittest.TestCase):
                     "max_count",
                 )
 
-    def test_git_source_requires_revset(self):
+    def test_git_source_requires_revset_or_staged(self):
         for extra in ([], ["--max-count", "2"]):
             with self.subTest(extra=extra):
                 self.assertParseError(
                     ["secrets-hunter", "--source", "git", *extra],
-                    "--revset is required for --source git",
+                    "--revset is required for --source git unless --staged is used",
                 )
+
+    def test_git_staged(self):
+        argv = ["secrets-hunter", "--source", "git", "--staged"]
+        self.assertEqual(self.parse_ok(argv).scan_source, GitHistorySource(".", staged=True))
+        self.assertParseError(["secrets-hunter", "--staged"], "--staged requires --source git")
+        self.assertParseError([*argv, "--revset", "HEAD"], "not allowed with argument")
+        self.assertParseError([*argv, "--max-count", "1"], "max_count requires a revset")
 
     def test_git_revset_and_max_count_valid(self):
         args = self.parse_ok([
