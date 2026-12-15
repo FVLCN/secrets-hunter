@@ -18,8 +18,8 @@ REPORTS = DOCS / "examples" / "reports"
 GROUPS = ("guides", "reference", "appendices")
 FIXTURE = DOCS / "scripts" / "fixtures" / "same-value" / "config.py"
 
-# Use the scanner and the publisher's image naming from this checkout.
-sys.path[:0] = [str(ROOT / "src"), str(ROOT), str(ROOT / ".github" / "scripts")]
+# Use the scanner and tools from this checkout.
+sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
 from docs.scripts.assignment_patterns import assignment_patterns_values
 from docs.scripts.cli_reference import cli_reference_values
 from docs.scripts.configuration_reference import configuration_reference_values

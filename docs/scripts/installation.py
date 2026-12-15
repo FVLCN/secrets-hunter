@@ -5,9 +5,9 @@ import shlex
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from docker_tags import image_reference
 from docs.scripts.scan_examples import PYTHON_COMMAND
 from secrets_hunter.cli.source_adapters import filesystem
+from tools.docker_tags import image_reference
 
 
 def installation_values(project, executable: str, version_flag: str, scan_args) -> dict[str, str]:

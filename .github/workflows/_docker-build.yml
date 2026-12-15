@@ -62,7 +62,7 @@ jobs:
         run: |
           helper="$RUNNER_TEMP/docker_tags.py"
           gh api -H 'Accept: application/vnd.github.raw+json' \
-            "repos/$GITHUB_REPOSITORY/contents/.github/scripts/docker_tags.py?ref=${GITHUB_WORKFLOW_SHA:?}" \
+            "repos/$GITHUB_REPOSITORY/contents/tools/docker_tags.py?ref=${GITHUB_WORKFLOW_SHA:?}" \
             > "$helper"
           python3 -I "$helper"
 
