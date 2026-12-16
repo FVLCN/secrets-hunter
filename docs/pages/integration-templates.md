@@ -1,8 +1,10 @@
 # Integration Templates
 
+If the scan fails or a non-rejected finding has at least 75% confidence, the CI jobs fail and the pre-commit hook blocks the commit.
+
 ## Continuous integration
 
-These jobs report findings on added lines in non-merge commits introduced by a merge or pull request. They fail if the scan fails or if a `Report` or `Review` finding has at least 75% confidence.
+These jobs report findings on added lines in non-merge commits introduced by a merge or pull request.
 
 Both examples fetch the full Git history so Secrets Hunter can scan individual commits, including secrets introduced in one commit and removed in another.
 
@@ -64,7 +66,7 @@ jobs:
 
 ## Git pre-commit hook
 
-This hook scans staged changes and ignores unstaged edits. It blocks the commit if the scan fails or if a `Report` or `Review` finding has at least 75% confidence.
+This hook scans staged changes and ignores unstaged edits.
 
 Make sure `secrets-hunter` is on Git’s `PATH`. If you use the default hooks directory and have no existing pre-commit hook, save this script as `.git/hooks/pre-commit`.
 

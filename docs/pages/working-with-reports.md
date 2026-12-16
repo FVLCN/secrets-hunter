@@ -123,7 +123,7 @@ Before processing findings, check `scan.status` and `scan.items`. These fields f
 }
 ```
 
-If the status is `partial`, `failed` or `aborted`, treat the results as incomplete. Check `scan.failures` for details about any failures.
+Treat any status other than `complete` as an incomplete scan. Check `scan.failures` for details.
 
 A completed scan can still contain skipped items. For example, a file with a long sequence of repeated characters can produce this message in `scan.skips`.
 
@@ -191,7 +191,7 @@ To investigate an excluded finding later, keep the unfiltered report or repeat t
 
 ## Building a review list
 
-You can use the JSON report to list findings that need attention without printing matched values. The following script stops if the scan was incomplete or skipped any items. It then lists findings with a `report` or `review` decision.
+The following script reads the JSON report and stops if the scan was incomplete or skipped any items. Otherwise, it lists non-rejected findings without printing matched values.
 
 Save this script as `review.py`. It uses the Python standard library and expects a JSON report from a file or directory scan.
 
