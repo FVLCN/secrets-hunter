@@ -7,6 +7,17 @@ class Disposition(StrEnum):
     REVIEW = "review"
     REJECT = "reject"
 
+    @property
+    def description(self) -> str:
+        return _DISPOSITION_DESCRIPTIONS[self]
+
+
+_DISPOSITION_DESCRIPTIONS = {
+    Disposition.REPORT: "The evidence points to a likely secret.",
+    Disposition.REVIEW: "The finding needs further investigation.",
+    Disposition.REJECT: "The evidence does not support treating the candidate as a secret.",
+}
+
 
 class Severity(StrEnum):
     CRITICAL = "CRITICAL"

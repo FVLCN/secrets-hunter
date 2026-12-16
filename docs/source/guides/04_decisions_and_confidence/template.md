@@ -6,9 +6,7 @@ Each candidate receives a decision and a confidence score.
 
 | Decision | Meaning |
 |---|---|
-| Report | The evidence points to a likely secret. |
-| Review | The finding needs further investigation. |
-| Reject | The evidence does not support treating the candidate as a secret. |
+${decisions_disposition_rows}
 
 Confidence reflects how strongly the evidence suggests that a value is a secret. It does not establish whether a credential is valid or active. The severity label in brackets is derived directly from the confidence score.
 
@@ -85,15 +83,7 @@ The scanner recognizes ${decisions_concept_count} concepts. Here are some you’
 
 | Concept | What it represents |
 |---|---|
-| `key_credential` | An API key or another type of secret key. |
-| `token_credential` | An authentication or authorization token. |
-| `password_credential` | A password. |
-| `product_service_target` | A product or service associated with the candidate. |
-| `cloud_provider_target` | A cloud provider. |
-| `hash_artifact` | A hash, checksum or integrity value. |
-| `placeholder_value` | An example or placeholder value. |
-| `test_fixture` | Data associated with testing. |
-| `identifier_context` | A value used as an identifier. |
+${decisions_concept_rows}
 
 ### Strong and weak evidence
 

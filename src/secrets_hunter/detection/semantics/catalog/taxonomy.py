@@ -32,6 +32,33 @@ class ConceptId(StrEnum):
     VERSION_OR_REFERENCE_ARTIFACT = "version_or_reference_artifact"
     WEBHOOK_CREDENTIAL = "webhook_credential"
 
+    @property
+    def description(self) -> str:
+        return _CONCEPT_DESCRIPTIONS[self]
+
+
+_CONCEPT_DESCRIPTIONS = {
+    ConceptId.AUTH_SYSTEM_TARGET: "An API, authentication system or authorization mechanism.",
+    ConceptId.CLOUD_PROVIDER_TARGET: "A cloud provider.",
+    ConceptId.CONNECTION_CREDENTIAL: "A connection string or URL that may contain credentials.",
+    ConceptId.CREDENTIAL_GENERIC: "A credential of unspecified type.",
+    ConceptId.GENERIC_ASSIGNMENT_NAME: "A name that says little about the assigned value.",
+    ConceptId.HASH_ARTIFACT: "A hash, checksum or integrity value.",
+    ConceptId.IDENTIFIER_CONTEXT: "A value used as an identifier.",
+    ConceptId.INFRASTRUCTURE_TARGET: "A database, server or other infrastructure component.",
+    ConceptId.KEY_CREDENTIAL: "An API key or another type of secret key.",
+    ConceptId.ORDINARY_IDENTIFIER_WORDS: "Words used in their ordinary programming sense, such as key in KeyFrame.",
+    ConceptId.PASSWORD_CREDENTIAL: "A password.",
+    ConceptId.PLACEHOLDER_VALUE: "An example or placeholder value.",
+    ConceptId.PRODUCT_SERVICE_TARGET: "A product or service associated with the candidate.",
+    ConceptId.PUBLIC_CRYPTO_ARTIFACT: "A public key, certificate or digital signature.",
+    ConceptId.SECRET_CREDENTIAL: "A secret such as a client secret or secret key.",
+    ConceptId.TEST_FIXTURE: "Data associated with testing.",
+    ConceptId.TOKEN_CREDENTIAL: "An authentication or authorization token.",
+    ConceptId.VERSION_OR_REFERENCE_ARTIFACT: "A version, revision, timestamp or other reference.",
+    ConceptId.WEBHOOK_CREDENTIAL: "A credential used with a webhook.",
+}
+
 
 class ConceptCategory(StrEnum):
     CREDENTIAL = "credential"

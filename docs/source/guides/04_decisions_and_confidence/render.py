@@ -1,9 +1,10 @@
+from dataclasses import fields
 from itertools import pairwise
 
-from docs.shared.markdown import decision_cells, phase_label
+from docs.shared.markdown import decision_cells, phase_label, prose_cell
 from docs.shared.page import Context, PageData
 from docs.shared.detection_examples import DetectionExamples, FileExample, evidence, excerpts
-from docs.shared.samples import SAME_VALUE, assignments
+from docs.shared.samples import SAME_VALUE, assignments, common_value
 from docs.shared.scan_output import evidence_excerpt, excerpt, finding_section, matched_concept
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.detection.rejection_catalog import EVIDENCE_PRESENTATIONS
@@ -21,6 +22,17 @@ from secrets_hunter.reporters.console_reporter import EvidenceSection
 
 
 ASSIGNMENT_NAMES = ("api_key", "apiKey", "api_key_id", "x", None)
+CONCEPT_EXAMPLES = (
+    ConceptId.KEY_CREDENTIAL,
+    ConceptId.TOKEN_CREDENTIAL,
+    ConceptId.PASSWORD_CREDENTIAL,
+    ConceptId.PRODUCT_SERVICE_TARGET,
+    ConceptId.CLOUD_PROVIDER_TARGET,
+    ConceptId.HASH_ARTIFACT,
+    ConceptId.PLACEHOLDER_VALUE,
+    ConceptId.TEST_FIXTURE,
+    ConceptId.IDENTIFIER_CONTEXT,
+)
 THRESHOLD_EXAMPLES = (
     ("Credential", ConceptId.KEY_CREDENTIAL),
     ("Secret target", ConceptId.CLOUD_PROVIDER_TARGET),
@@ -31,19 +43,37 @@ THRESHOLD_EXAMPLES = (
 )
 
 
+def disposition_rows() -> str:
+    return "\n".join(
+        f"| {decision.value.capitalize()} | {prose_cell(decision.description)} |"
+        for decision in Disposition
+    )
+
+
 def semantic_catalog_values(catalog):
     policy = catalog.policy
+    descriptions = {concept: prose_cell(concept.description) for concept in catalog.concept_ids}
     indexes = PolicyIndexes.from_catalog(catalog)
     gates = PolicyGates.from_thresholds(policy.decision_thresholds)
+    remaining = {getattr(gates, field.name) for field in fields(gates)}
     rows = []
     for label, concept in THRESHOLD_EXAMPLES:
         gate = gates.for_concept(concept, indexes)
         if gate is None:
             raise ValueError(f"Missing decision gate for {concept}")
+        if gate not in remaining:
+            raise ValueError(f"Duplicate threshold example for {gate.label}")
+        remaining.remove(gate)
         rows.append(f"| {label} | `{concept}` | {gate.threshold:.0%} |")
+    if remaining:
+        labels = ", ".join(sorted(gate.label for gate in remaining))
+        raise ValueError(f"Missing threshold examples for {labels}")
 
     return {
         "concept_count": str(len(catalog.concepts)),
+        "concept_rows": "\n".join(
+            f"| `{concept}` | {descriptions[concept]} |" for concept in CONCEPT_EXAMPLES
+        ),
         "reporting_threshold": f"{policy.reporting.concept_probability_threshold:.0%}",
         "signal_limit": str(policy.reporting.concept_limit),
         "threshold_rows": "\n".join(rows),
@@ -400,11 +430,12 @@ def render(context: Context) -> PageData:
     assignments_sample = examples.scan_file("names.py", names)
 
     hashes = SAME_VALUE.read_text(encoding="utf-8").rstrip("\n")
-    digest = next(value for name, value, _ in assignments(hashes) if name == "SESSION_TOKEN")
+    digest = common_value(assignments(hashes))
     assertion = f'self.assertEqual(\n    hashlib.sha1(data).hexdigest(),\n    "{digest}"\n)'
     hash_sample = examples.scan_file("hashes.py", f"{hashes}\n\n{assertion}\n")
     jwt, = examples.jwt.views
     values = {
+        "disposition_rows": disposition_rows(),
         **context_values(examples),
         **assignments_sample.fields("names"),
         **assignment_values(examples.catalog, assignments_sample),
