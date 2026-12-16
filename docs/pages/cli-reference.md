@@ -96,9 +96,9 @@ Domain scans request a predefined set of paths under the supplied base URL. Secr
 
 | Option | Default | Accepted values | Description |
 |---|---:|---|---|
-| `--hex-entropy` | `3.0` | 0–4.0 | Minimum entropy for hexadecimal candidates, in bits per character. |
-| `--b64-entropy` | `4.25` | 0–6.0 | Minimum entropy for Base64 and Base64URL candidates, in bits per character. |
-| `--min-length` | `10` | Positive integer | Minimum length for unquoted strings and values split from inline assignments. |
+| `--hex-entropy HEX_ENTROPY` | `3.0` | 0–4.0 | Minimum entropy for hexadecimal candidates, in bits per character. |
+| `--b64-entropy B64_ENTROPY` | `4.25` | 0–6.0 | Minimum entropy for Base64 and Base64URL candidates, in bits per character. |
+| `--min-length MIN_LENGTH` | `10` | Positive integer | Minimum length for unquoted strings and values split from inline assignments. |
 
 Known patterns can identify values below the entropy thresholds.
 
@@ -111,10 +111,10 @@ See [Detection Methods](https://docs.fvlcn.dev/secrets-hunter/detection-methods/
 | Option | Default | Accepted values | Description |
 |---|---:|---|---|
 | `--config FILE` | — | TOML file | Apply a configuration overlay. Can be supplied multiple times. |
-| `--workers` | `4` | Positive integer up to the greater of the default and 2 × CPU count | Number of parallel workers. |
-| `--max-source-bytes` | `10485760` | Positive integer | Maximum size in bytes for HTTP response bodies, Git blobs and applicable Git command output. |
-| `--source-timeout` | `5.0` | Positive finite number | Timeout in seconds for HTTP requests and Git commands. |
-| `--log-level` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` and `CRITICAL` | Minimum logging level. |
+| `--workers WORKERS` | `4` | Positive integer up to the greater of the default and 2 × CPU count | Number of parallel workers. |
+| `--max-source-bytes MAX_SOURCE_BYTES` | `10485760` | Positive integer | Maximum size in bytes for HTTP response bodies, Git blobs and applicable Git command output. |
+| `--source-timeout SOURCE_TIMEOUT` | `5.0` | Positive finite number | Timeout in seconds for HTTP requests and Git commands. |
+| `--log-level LOG_LEVEL` | `INFO` | `DEBUG`, `INFO`, `WARNING`, `ERROR` and `CRITICAL` | Minimum logging level. |
 
 See [Configuration Reference](https://docs.fvlcn.dev/secrets-hunter/configuration-reference/) for supported configuration settings and examples.
 
@@ -122,7 +122,7 @@ See [Configuration Reference](https://docs.fvlcn.dev/secrets-hunter/configuratio
 
 | Option | Default | Description |
 |---|---|---|
-| `--min-confidence` | `0` | Minimum confidence required to include a finding in the report. Accepts integers from 0 to 100. |
+| `--min-confidence MIN_CONFIDENCE` | `0` | Minimum confidence required to include a finding in the report. Accepts integers from 0 to 100. |
 | `--reveal-findings` | Off | Reveal matched values, surrounding context and sensitive evidence. |
 | `--truncate-long-matches` | Off | Shorten long revealed matches by replacing their middle with an omission marker. |
 | `--json FILE` | — | Write the report to a JSON file. |

@@ -4,9 +4,10 @@ from contextlib import ExitStack
 from dataclasses import dataclass, field
 from functools import cached_property
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from docs.shared.cli import Cli
-from docs.shared.detection_examples import detection_examples
+from docs.shared.detection_examples import DetectionExamples
 from docs.shared.project import Project
 from docs.shared.providers import provider_counts
 from secrets_hunter import load_application_runtime
@@ -29,12 +30,11 @@ class Shared:
         return load_cases_by_id()
 
     @cached_property
-    def examples(self):
+    def examples(self) -> DetectionExamples:
         runtime = load_application_runtime()
         self._catalog = runtime.semantics.catalog
-        return self._stack.enter_context(
-            detection_examples(self.cli.scan_args, self.cli.command, runtime, self.cases)
-        )
+        workdir = self._stack.enter_context(TemporaryDirectory())
+        return DetectionExamples(Path(workdir), self.cli, runtime, self.cases)
 
     @property
     def catalog(self):

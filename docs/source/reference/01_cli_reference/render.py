@@ -28,12 +28,6 @@ from secrets_hunter.reporters.finding_presentation import (
 from secrets_hunter.scanning.modes.domain.url import normalize_domain
 
 
-# Display names for arguments whose parser has no explicit metavar.
-METAVARS = {
-    "cli_scan_source": "SOURCE",
-}
-
-
 def table_description(name: str, text: str | None) -> str:
     if not text or not text.strip() or text == argparse.SUPPRESS:
         raise ValueError(f"Missing CLI description for {name}")
@@ -234,7 +228,8 @@ def render(context: Context) -> PageData:
         raise ValueError("CLI Reference assumes scan is the default command")
 
     actions, command, scan_args = cli.actions, cli.command, cli.scan_args
-    values = context.shared.cli_values.copy()
+    cli_values = context.shared.cli_values
+    values: dict[str, str] = {}
     help_commands = []
     command_rows = []
     global_option_rows = []
@@ -247,10 +242,12 @@ def render(context: Context) -> PageData:
     }
 
     def document(key, value=None):
-        if value is not None:
+        if value is None:
+            value = cli_values[key]
+        else:
             values[key] = value
         if key not in required:
-            raise ValueError(f"CLI Reference is missing {values[key]} (template key {key})")
+            raise ValueError(f"CLI Reference is missing {value} (template key {key})")
 
     def options(parser, prefix, argv):
         for action in parser._actions:
@@ -272,8 +269,8 @@ def render(context: Context) -> PageData:
                     note = showconfig.SECTIONS_NOTE.format(sections=choices(action.choices))
                     document(f"{key}_note", note)
                 continue
-            metavar = action.metavar or METAVARS.get(key)
-            suffix = f" {metavar}" if metavar else ""
+            metavar = action.metavar or action.dest.upper()
+            suffix = "" if action.nargs == 0 else f" {metavar}"
             flags = ", ".join(f"`{flag}{suffix}`" for flag in action.option_strings)
             if parser is cli.root:
                 for flag in action.option_strings:
@@ -302,10 +299,9 @@ def render(context: Context) -> PageData:
                 report_file_rows.append(option_row(flags, action, description))
                 continue
             if prefix == "cli_scan" and action.dest in SCAN_OPTION_DESCRIPTIONS:
-                values[key] = flags
                 description = table_description(key, SCAN_OPTION_DESCRIPTIONS[action.dest])
                 if action.dest == "git_max_count":
-                    description = description.format(revset=f"`{values['cli_scan_git_revset_flag']}`")
+                    description = description.format(revset=f"`{cli_values['cli_scan_git_revset_flag']}`")
                 elif action.dest == "fail_on_findings":
                     description = description.format(exit_code=f"`{ScanExitCode.FINDINGS.value}`")
                 accepted = choices(action.choices) if action.dest == "log_level" else None
@@ -319,7 +315,6 @@ def render(context: Context) -> PageData:
                     flags, action, prose_cell(spec.description), accepted=prose_cell(spec.accepted),
                 )
                 document(f"{key}_row", row)
-                values[key] = flags
                 continue
             if prefix == "cli_train_model":
                 description = table_description(key, train_model.OPTION_DESCRIPTIONS.get(action.dest))
@@ -344,9 +339,9 @@ def render(context: Context) -> PageData:
 
     document("cli_command_rows", "\n".join(command_rows))
     document("cli_global_option_rows", "\n".join(global_option_rows))
-    document("cli_source_rows", source_rows(actions["source"].choices, values))
+    document("cli_source_rows", source_rows(actions["source"].choices, cli_values))
     document("cli_report_file_rows", "\n".join(report_file_rows))
-    document("cli_exit_code_rows", exit_code_rows(values["cli_scan_fail_on_findings"]))
+    document("cli_exit_code_rows", exit_code_rows(f"`{cli_values['cli_scan_fail_on_findings_flag']}`"))
     document("cli_error_exit", str(ScanExitCode.ERROR.value))
     document("cli_train_model_usage", " ".join(train_model_usage))
     document("cli_train_model_option_rows", "\n".join(train_model_rows))

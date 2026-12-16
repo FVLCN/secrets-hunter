@@ -90,7 +90,7 @@ ${cli_scan_min_length_row}
 
 Known patterns can identify values below the entropy thresholds.
 
-Quoted strings, PEM blocks and database connection strings have separate extraction logic. ${cli_scan_min_length} does not impose a universal minimum on every finding.
+Quoted strings, PEM blocks and database connection strings have separate extraction logic. `${cli_scan_min_length_flag}` does not impose a universal minimum on every finding.
 
 See [Detection Methods](${page_detection_methods_url}) for how minimum lengths and entropy thresholds affect candidate selection.
 
@@ -153,7 +153,7 @@ ${cli_truncation_rows}
 
 > **Sensitive output**
 >
-> ${cli_scan_reveal_findings} also affects exported reports. Truncation applies only to the match. Surrounding context and other evidence may still expose sensitive information.
+> `${cli_scan_reveal_findings_flag}` also affects exported reports. Truncation applies only to the match. Surrounding context and other evidence may still expose sensitive information.
 
 ### Exit codes
 
@@ -169,15 +169,15 @@ Use the following command to fail a CI job when Secrets Hunter reports a non-rej
 ${cli_ci_command}
 ```
 
-Secrets Hunter applies the confidence filter before evaluating ${cli_scan_fail_on_findings}. The following examples assume a completed scan.
+Secrets Hunter applies the confidence filter before evaluating `${cli_scan_fail_on_findings_flag}`. The following examples assume a completed scan.
 
 | Decision | Confidence | Included in report | Triggers failure |
 |---|---:|---|---|
 ${cli_ci_rows}
 
-Rejected findings never trigger ${cli_scan_fail_on_findings}, even when included in the report.
+Rejected findings never trigger `${cli_scan_fail_on_findings_flag}`, even when included in the report.
 
-An incomplete scan returns `${cli_error_exit}` regardless of its findings. JSON and SARIF reports include the scan status and any failures. The ${cli_scan_min_confidence} filter still applies to findings in both formats.
+An incomplete scan returns `${cli_error_exit}` regardless of its findings. JSON and SARIF reports include the scan status and any failures. The `${cli_scan_min_confidence_flag}` filter still applies to findings in both formats.
 
 See [Decisions and Confidence](${page_decisions_and_confidence_url}) for how the scanner assigns decisions and confidence scores.
 

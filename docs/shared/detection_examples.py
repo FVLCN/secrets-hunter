@@ -1,12 +1,12 @@
 """Prepare and capture the examples shared by the detection and decision articles."""
 
-from contextlib import contextmanager, redirect_stdout
+from contextlib import redirect_stdout
 from dataclasses import dataclass
 from functools import partial
 from io import StringIO
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
+from docs.shared.cli import Cli
 from docs.shared.samples import DETECTION_CONFIG, TOKENS, VALUES, assignments, common_value
 from docs.shared.scan_output import evidence_excerpt, finding_section, run_scan, split_findings
 from secrets_hunter import ApplicationRuntime, FilesystemSource, SecretsHunter
@@ -74,12 +74,11 @@ def evidence(view: FindingView):
 
 
 class DetectionExamples:
-    def __init__(self, root: Path, scan_args, command, runtime: ApplicationRuntime, cases):
+    def __init__(self, root: Path, cli: Cli, runtime: ApplicationRuntime, cases):
         from benchmark.fixtures import benchmark_entry
 
         self.root = root
-        self.scan_args = scan_args
-        self.command = command
+        self.cli = cli
         self.scanner = SecretsHunter(runtime)
         self.value_analyzer = ValueAnalyzer(runtime.value_classifier)
         self.catalog = runtime.semantics.catalog
@@ -126,15 +125,16 @@ class DetectionExamples:
         path.write_text(source, encoding="utf-8")
 
     def capture(self, source, target):
-        args = self.scan_args(source, target=target)
+        args = self.cli.scan_args(source, target=target)
+        command = self.cli.command(args)
         blocks = run_scan(self.root, args)
         # The CLI prints only the winning decision. The API also retains the trace.
         views = scan_views(self.scanner, FilesystemSource(self.root / target))
         with redirect_stdout(StringIO()) as output:
             ConsoleReporter.format_report(views)
         if split_findings(output.getvalue()) != blocks:
-            raise ValueError(f"CLI and API findings differ for {self.command(args)}")
-        return self.command(args), views, blocks
+            raise ValueError(f"CLI and API findings differ for {command}")
+        return command, views, blocks
 
     def scan_fixture(self, path: Path) -> FileExample:
         return self.scan_file(path.name, path.read_text(encoding="utf-8"))
@@ -143,9 +143,3 @@ class DetectionExamples:
         self.sample(filename, source)
         command, views, blocks = self.capture(filesystem.FILE_SOURCE, filename)
         return FileExample(filename, source, command, views, blocks)
-
-
-@contextmanager
-def detection_examples(scan_args, command, runtime: ApplicationRuntime, cases):
-    with TemporaryDirectory() as workdir:
-        yield DetectionExamples(Path(workdir), scan_args, command, runtime, cases)

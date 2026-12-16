@@ -11,7 +11,7 @@ from ..validation import validate_config_options
 
 NAME = "showconfig"
 DESCRIPTION = "Display the effective ignore settings."
-SECTIONS = ["ignore_files", "ignore_extensions", "ignore_dirs"]
+SECTIONS = list(RuntimeConfigReporter.SECTIONS)
 SECTIONS_NOTE = "Available sections are {sections}. Omit the section names to display all sections."
 
 
