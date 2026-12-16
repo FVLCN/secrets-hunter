@@ -44,12 +44,14 @@ from ..validation import (
 
 
 NAME = "scan"
+DESCRIPTION = "Scan a source for secrets."
 
 
 def register(subparsers: SubparserRegistry) -> None:
     parser = subparsers.add_parser(
         NAME,
-        help="scan a source for secrets (default command)",
+        help=DESCRIPTION,
+        description=DESCRIPTION,
         formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.set_defaults(

@@ -12,13 +12,14 @@ from ..protocols import SubparserRegistry
 
 
 NAME = "train-model"
+DESCRIPTION = "Train the semantic concept model from the packaged catalogs."
 
 
 def register(subparsers: SubparserRegistry) -> None:
     parser = subparsers.add_parser(
         NAME,
-        help="train the semantic concept model",
-        description="Train the semantic concept model from the packaged catalogs.",
+        help=DESCRIPTION,
+        description=DESCRIPTION,
     )
     parser.add_argument(
         "--output",

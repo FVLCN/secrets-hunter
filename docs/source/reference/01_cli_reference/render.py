@@ -32,6 +32,12 @@ METAVARS = {
 }
 
 
+def table_description(name: str, text: str | None) -> str:
+    if not text or not text.strip() or text == argparse.SUPPRESS:
+        raise ValueError(f"Missing CLI description for {name}")
+    return " ".join(text.split()).replace("|", r"\|")
+
+
 def default_cell(action: argparse.Action) -> str:
     if action.required:
         return "Required"
@@ -185,12 +191,15 @@ def truncation_example_values(
 
 def render(context: Context) -> PageData:
     cli, required = context.shared.cli, context.required
-    if normalize_argv([]) != [scan.NAME]:
+    default_command, = normalize_argv([])
+    if default_command != scan.NAME:
         raise ValueError("CLI Reference assumes scan is the default command")
 
     actions, command, scan_args = cli.actions, cli.command, cli.scan_args
     values = context.shared.cli_values.copy()
     help_commands = []
+    command_rows = []
+    global_option_rows = []
     pending = {
         f"cli_scan_{spec.dest}": (field, spec)
         for field, spec in SCAN_OPTION_FIELDS
@@ -211,12 +220,20 @@ def render(context: Context) -> PageData:
                 help_commands.append(command([*argv, option_flag(action)]))
                 if argv:
                     continue
+                values["cli_help_flag"] = option_flag(action)
             if not action.option_strings:
                 document(key, choices(action.choices) if action.choices else action.dest)
                 continue
             metavar = action.metavar or METAVARS.get(key)
             suffix = f" {metavar}" if metavar else ""
             flags = ", ".join(f"`{flag}{suffix}`" for flag in action.option_strings)
+            if parser is cli.root:
+                for flag in action.option_strings:
+                    if normalize_argv([flag]) != [flag]:
+                        raise ValueError(f"Global option routed to a command: {flag}")
+                description = table_description(key, action.help)
+                global_option_rows.append(f"| {flags} | {description} |")
+                continue
             if key in pending:
                 field, spec = pending.pop(key)
                 if spec.flag not in action.option_strings or action.default != field.default:
@@ -245,7 +262,14 @@ def render(context: Context) -> PageData:
     for name, parser in cli.subcommands.choices.items():
         prefix = "cli_" + name.replace("-", "_")
         document(prefix)
+        description = table_description(name, parser.description)
+        if name == default_command:
+            description += " This is the default command."
+        command_rows.append(f"| `{name}` | {description} |")
         options(parser, prefix, [name])
+
+    document("cli_command_rows", "\n".join(command_rows))
+    document("cli_global_option_rows", "\n".join(global_option_rows))
 
     if pending:
         missing = ", ".join(spec.flag for _, spec in pending.values())

@@ -10,13 +10,15 @@ from ..validation import validate_config_options
 
 
 NAME = "showconfig"
+DESCRIPTION = "Display the effective ignore settings."
 SECTIONS = ["ignore_files", "ignore_extensions", "ignore_dirs"]
 
 
 def register(subparsers: SubparserRegistry) -> None:
     parser = subparsers.add_parser(
         NAME,
-        help="display the current runtime configuration",
+        help=DESCRIPTION,
+        description=DESCRIPTION,
     )
     add_config_option(parser)
     parser.add_argument(

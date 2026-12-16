@@ -8,16 +8,13 @@ ${cli_executable} [command] [options]
 
 | Command | Description |
 |---|---|
-| `${cli_scan}` | Scan a source for secrets. This is the default command. |
-| `${cli_showconfig}` | Display effective configuration settings. |
-| `${cli_train_model}` | Train the semantic concept model. |
+${cli_command_rows}
 
 ## Global options
 
 | Option | Description |
 |---|---|
-| ${cli_help} | Display available commands and options. |
-| ${cli_version} | Print the installed version. |
+${cli_global_option_rows}
 
 Each command also supports `${cli_help_flag}`.
 

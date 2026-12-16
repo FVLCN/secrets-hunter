@@ -9,8 +9,8 @@ secrets-hunter [command] [options]
 | Command | Description |
 |---|---|
 | `scan` | Scan a source for secrets. This is the default command. |
-| `showconfig` | Display effective configuration settings. |
-| `train-model` | Train the semantic concept model. |
+| `showconfig` | Display the effective ignore settings. |
+| `train-model` | Train the semantic concept model from the packaged catalogs. |
 
 ## Global options
 
