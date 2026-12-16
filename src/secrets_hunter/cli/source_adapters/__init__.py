@@ -13,7 +13,7 @@ SCAN_SOURCE_ADAPTERS: tuple[ScanSourceAdapter, ...] = (
 CLI_SOURCE_ADAPTERS: dict[str, ScanSourceAdapter] = {
     name: adapter
     for adapter in SCAN_SOURCE_ADAPTERS
-    for name in adapter.NAMES
+    for name in adapter.TARGETS
 }
 
 CLI_SCAN_MODE_REGISTRY = ScanModeRegistry(

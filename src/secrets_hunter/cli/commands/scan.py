@@ -35,7 +35,7 @@ from secrets_hunter.reporters.sarif_reporter import SARIFReporter
 from secrets_hunter.runtime import load_application_runtime
 
 from ..defaults import DEFAULT_CLI_SCAN_SOURCE, FINDINGS_EXIT_CODE
-from ..options import add_scan_options
+from ..options import SCAN_OPTION_DESCRIPTIONS, add_scan_options
 from ..protocols import SubparserRegistry
 from ..validation import (
     validate_config_options,
@@ -63,15 +63,18 @@ def register(subparsers: SubparserRegistry) -> None:
         "--source",
         choices=tuple(CLI_SOURCE_ADAPTERS),
         default=DEFAULT_CLI_SCAN_SOURCE,
-        help=f"source to scan (default: {DEFAULT_CLI_SCAN_SOURCE})"
+        help=f"{SCAN_OPTION_DESCRIPTIONS['source']} (default: %(default)s)"
     )
+    targets = []
+    for name, adapter in CLI_SOURCE_ADAPTERS.items():
+        default = adapter.TARGETS[name].default
+        if default == ".":
+            default = "current directory"
+        targets.append(f"{name}: {default if default is not None else 'required'}")
     parser.add_argument(
         "--target",
         metavar="TARGET",
-        help=(
-            "file, directory, domain, or local git target "
-            "(default: current directory for directory and git sources)"
-        )
+        help=f"{SCAN_OPTION_DESCRIPTIONS['target']} ({', '.join(targets)})"
     )
     add_scan_options(parser)
 

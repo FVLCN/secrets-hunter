@@ -110,6 +110,9 @@ for family in ENTROPY_FAMILIES:
         raise ValueError(f"Missing scan option for {family.option_name}")
 
 
+MIN_CONFIDENCE_BOUNDS = (0, 100)
+
+
 @dataclass(frozen=True)
 class FindingSelectionOptions:
     min_confidence: int = 0

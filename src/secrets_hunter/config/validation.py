@@ -3,6 +3,7 @@ from pathlib import Path
 from secrets_hunter.models import RejectionKind
 
 from .settings import (
+    MIN_CONFIDENCE_BOUNDS,
     SCAN_OPTION_FIELDS,
     FindingPresentationOptions,
     FindingSelectionOptions,
@@ -130,8 +131,9 @@ class FindingSelectionOptionsValidator:
         ):
             raise TypeError("min_confidence must be an integer")
 
-        if not 0 <= options.min_confidence <= 100:
-            raise ValueError("min_confidence must be between 0 and 100")
+        low, high = MIN_CONFIDENCE_BOUNDS
+        if not low <= options.min_confidence <= high:
+            raise ValueError(f"min_confidence must be between {low} and {high}")
 
 
 class FindingPresentationOptionsValidator:

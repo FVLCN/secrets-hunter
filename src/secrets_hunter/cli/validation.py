@@ -2,7 +2,7 @@ import argparse
 import stat
 from pathlib import Path
 
-from .options import REPORT_FILE_EXTENSIONS
+from .options import CONFIG_SUFFIX, REPORT_FILE_EXTENSIONS
 
 
 def _path_mode(path: Path) -> int | None:
@@ -26,8 +26,8 @@ def validate_config_options(
         if mode is None or not stat.S_ISREG(mode):
             parser.error(f"--config file does not exist: {path}")
 
-        if path.suffix.lower() != ".toml":
-            parser.error(f"--config must be a .toml file: {path}")
+        if path.suffix.lower() != CONFIG_SUFFIX:
+            parser.error(f"--config must be a {CONFIG_SUFFIX} file: {path}")
 
 
 def validate_output_options(

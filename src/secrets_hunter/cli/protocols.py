@@ -4,6 +4,8 @@ from typing import Any, Protocol
 
 from secrets_hunter.scanning.modes import ScanModeDefinition, ScanSource
 
+from .targets import SourceTarget
+
 
 class SubparserRegistry(Protocol):
     def add_parser(
@@ -22,7 +24,7 @@ class CommandModule(Protocol):
 
 
 class ScanSourceAdapter(Protocol):
-    NAMES: tuple[str, ...]
+    TARGETS: dict[str, SourceTarget]
     SCAN_MODE: ScanModeDefinition[Any]
 
     def create_source(
