@@ -159,9 +159,7 @@ ${cli_truncation_rows}
 
 | Code | Meaning |
 |---|---|
-| `0` | The scan completed successfully and no enabled failure condition was met. |
-| `1` | Configuration loading, scanning or report generation failed. |
-| `${cli_findings_exit}` | A completed scan met the ${cli_scan_fail_on_findings} condition. |
+${cli_exit_code_rows}
 
 Invalid arguments also cause the CLI to exit with code `2`. Check the error output for a usage message before treating that code as evidence of a finding.
 
@@ -179,7 +177,7 @@ ${cli_ci_rows}
 
 Rejected findings never trigger ${cli_scan_fail_on_findings}, even when included in the report.
 
-An incomplete scan returns `1` regardless of its findings. JSON and SARIF reports include the scan status and any failures. The ${cli_scan_min_confidence} filter still applies to findings in both formats.
+An incomplete scan returns `${cli_error_exit}` regardless of its findings. JSON and SARIF reports include the scan status and any failures. The ${cli_scan_min_confidence} filter still applies to findings in both formats.
 
 See [Decisions and Confidence](${page_decisions_and_confidence_url}) for how the scanner assigns decisions and confidence scores.
 

@@ -11,7 +11,7 @@ from docs.shared.scan_examples import (
     confidence_example, export_examples, option_flag,
 )
 from docs.shared.scan_output import field_value, run_scan, run_scan_command
-from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
+from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
 from secrets_hunter.models import Disposition, ScanStatus
 from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
@@ -79,7 +79,7 @@ def verify_export(
 
 
 def verify_ci_exit(sample: Path, args: list[str], threshold: int) -> None:
-    findings = run_scan(sample.parent, args, expected_exit=FINDINGS_EXIT_CODE)
+    findings = run_scan(sample.parent, args, expected_exit=ScanExitCode.FINDINGS.value)
     dispositions = []
     for finding in findings:
         confidence = int(field_value(finding, "Confidence:").partition("%")[0])

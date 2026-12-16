@@ -13,7 +13,7 @@ from docs.shared.scan_examples import (
 from docs.shared.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.app import normalize_argv
 from secrets_hunter.cli.commands import scan, showconfig, train_model
-from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
+from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.options import (
     CONFIG_FORMAT, CONFIG_REPEAT_HELP, SCAN_OPTION_DESCRIPTIONS, config_description,
 )
@@ -91,6 +91,14 @@ def source_rows(sources, values: dict[str, str]) -> str:
     return "\n".join(rows)
 
 
+def exit_code_rows(fail_on_findings: str) -> str:
+    rows = []
+    for code in ScanExitCode:
+        meaning = code.description.format(fail_on_findings=fail_on_findings)
+        rows.append(f"| `{code.value}` | {table_description(code.name, meaning)} |")
+    return "\n".join(rows)
+
+
 def ci_rows(
     *, baseline_args: list[str], ci_args: list[str], json_export: ExportExample, threshold: int
 ) -> str:
@@ -104,7 +112,8 @@ def ci_rows(
 
     def capture(directory: Path, args: list[str], output: Path):
         process = run_scan_command(
-            directory, json_export.args(args, output), expected_exit=(0, FINDINGS_EXIT_CODE)
+            directory, json_export.args(args, output),
+            expected_exit=(ScanExitCode.SUCCESS.value, ScanExitCode.FINDINGS.value),
         )
         # Argument errors can share the findings exit code but produce no report.
         if not output.is_file():
@@ -112,7 +121,7 @@ def ci_rows(
         report = json.loads(output.read_text(encoding="utf-8"))
         if report["scan"]["status"] != ScanStatus.COMPLETE or report["reporting"]["detected_findings"] != 1:
             raise ValueError(f"Expected one detected finding in a complete scan for {output.name}")
-        return report["findings"], process.returncode == FINDINGS_EXIT_CODE
+        return report["findings"], process.returncode == ScanExitCode.FINDINGS.value
 
     rows = []
     has_boundary_review = False
@@ -298,7 +307,7 @@ def render(context: Context) -> PageData:
                 if action.dest == "git_max_count":
                     description = description.format(revset=f"`{values['cli_scan_git_revset_flag']}`")
                 elif action.dest == "fail_on_findings":
-                    description = description.format(exit_code=f"`{FINDINGS_EXIT_CODE}`")
+                    description = description.format(exit_code=f"`{ScanExitCode.FINDINGS.value}`")
                 if action.dest == "log_level":
                     accepted = choices(action.choices)
                     document(f"{key}_row", f"| {flags} | {default_cell(action)} | {accepted} | {description} |")
@@ -336,6 +345,8 @@ def render(context: Context) -> PageData:
     document("cli_global_option_rows", "\n".join(global_option_rows))
     document("cli_source_rows", source_rows(actions["source"].choices, values))
     document("cli_report_file_rows", "\n".join(report_file_rows))
+    document("cli_exit_code_rows", exit_code_rows(values["cli_scan_fail_on_findings"]))
+    document("cli_error_exit", str(ScanExitCode.ERROR.value))
 
     if pending:
         missing = ", ".join(spec.flag for _, spec in pending.values())

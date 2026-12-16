@@ -34,7 +34,8 @@ from secrets_hunter.reporters.json_reporter import JSONReporter
 from secrets_hunter.reporters.sarif_reporter import SARIFReporter
 from secrets_hunter.runtime import load_application_runtime
 
-from ..defaults import DEFAULT_CLI_SCAN_SOURCE, FINDINGS_EXIT_CODE
+from ..defaults import DEFAULT_CLI_SCAN_SOURCE
+from ..exit_codes import ScanExitCode
 from ..options import SCAN_OPTION_DESCRIPTIONS, add_scan_options
 from ..protocols import SubparserRegistry
 from ..validation import (
@@ -137,17 +138,17 @@ def _scan_exit_code(
     result: ScanResult,
     selected_findings: list[Finding],
     fail_on_findings: bool
-) -> int:
+) -> ScanExitCode:
     if not result.complete:
-        return 1
+        return ScanExitCode.ERROR
 
     if fail_on_findings and any(
         finding.decision.disposition is not Disposition.REJECT
         for finding in selected_findings
     ):
-        return FINDINGS_EXIT_CODE
+        return ScanExitCode.FINDINGS
 
-    return 0
+    return ScanExitCode.SUCCESS
 
 
 def run(args: argparse.Namespace) -> int:
@@ -158,7 +159,7 @@ def run(args: argparse.Namespace) -> int:
         runtime = load_application_runtime(args.config)
     except (OSError, ValueError) as error:
         print(f"Could not initialize scanner: {error}", file=sys.stderr)
-        return 1
+        return ScanExitCode.ERROR.value
 
     logging.basicConfig(
         level=args.log_level,
@@ -205,7 +206,7 @@ def run(args: argparse.Namespace) -> int:
         result,
         selected_findings,
         args.fail_on_findings
-    )
+    ).value
     if not (args.json_output or args.sarif_output):
         ConsoleReporter.format_report(finding_views)
         return exit_code
@@ -230,6 +231,6 @@ def run(args: argparse.Namespace) -> int:
             )
     except OSError as error:
         print(f"Could not write report: {error}", file=sys.stderr)
-        return 1
+        return ScanExitCode.ERROR.value
 
     return exit_code

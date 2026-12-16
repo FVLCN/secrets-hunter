@@ -8,7 +8,7 @@ from docs.shared.scan_examples import (
 )
 from secrets_hunter import cli
 from secrets_hunter.cli.commands import scan
-from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
+from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.source_adapters import filesystem
 
 
@@ -39,7 +39,7 @@ class Cli:
             "cli_executable": self.command([]),
             "cli_ci_command": self.command(self.ci_args),
             "cli_threshold": str(CI_THRESHOLD),
-            "cli_findings_exit": str(FINDINGS_EXIT_CODE),
+            "cli_findings_exit": str(ScanExitCode.FINDINGS.value),
             **{f"cli_{name.replace('-', '_')}": name for name in self.subcommands.choices},
             **{f"cli_source_{name}": name for name in self.actions["source"].choices},
             **{

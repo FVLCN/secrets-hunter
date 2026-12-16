@@ -10,8 +10,8 @@ from .defaults import (
     DEFAULT_FAIL_ON_FINDINGS,
     DEFAULT_LOG_LEVEL,
     DEFAULT_SKIP_TLS_VERIFY,
-    FINDINGS_EXIT_CODE,
 )
+from .exit_codes import ScanExitCode
 from .source_adapters.domain import DOMAIN_SOURCE
 from .source_adapters.git_history import GIT_SOURCE
 
@@ -123,7 +123,7 @@ def add_scan_options(parser: argparse.ArgumentParser) -> None:
         "--fail-on-findings",
         action="store_true",
         default=DEFAULT_FAIL_ON_FINDINGS,
-        help=SCAN_OPTION_DESCRIPTIONS["fail_on_findings"].format(exit_code=FINDINGS_EXIT_CODE),
+        help=SCAN_OPTION_DESCRIPTIONS["fail_on_findings"].format(exit_code=ScanExitCode.FINDINGS.value),
     )
     parser.add_argument(
         "--truncate-long-matches",

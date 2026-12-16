@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from secrets_hunter import cli
+from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.reporters.console_reporter import EvidenceSection
 
 
@@ -62,7 +63,8 @@ def split_findings(stdout: str) -> list[str]:
 
 
 def run_scan(
-    directory: Path, args: list[str], *, expect_clean: bool = False, expected_exit: int = 0
+    directory: Path, args: list[str], *, expect_clean: bool = False,
+    expected_exit: int = ScanExitCode.SUCCESS.value,
 ) -> list[str]:
     """Return numbered finding blocks that join to reproduce the full findings text."""
     result = run_scan_command(directory, args, expected_exit=expected_exit)

@@ -10,7 +10,7 @@ from docs.shared.scan_examples import (
     CI_THRESHOLD, PYTHON_COMMAND, export_examples, format_command, option_flag,
 )
 from docs.shared.scan_output import field_value, run_scan, run_scan_command
-from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
+from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.models import Disposition, ScanStatus
 from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
@@ -110,7 +110,7 @@ def render(context: Context) -> PageData:
         if opaque in values["console"]:
             raise ValueError("Console report exposed the fixture value")
 
-        def capture(label, export, base, stem=None, expected_exit=0):
+        def capture(label, export, base, stem=None, expected_exit=ScanExitCode.SUCCESS.value):
             filename = export.filename(stem) if stem else export.filename()
             argv = export.args(base, Path(filename))
             run_scan_command(directory, argv, expected_exit=expected_exit)
@@ -127,9 +127,9 @@ def render(context: Context) -> PageData:
         report = capture("json", exports["json_output"], args)
         sarif = capture("sarif", exports["sarif_output"], args)
         filtered = capture("filtered", exports["json_output"], filtered_args, "filtered")
-        ci = capture("ci", exports["sarif_output"], ci_args, "filtered", FINDINGS_EXIT_CODE)
-        verify_exports(report, sarif, 0)
-        ci_run = verify_exports(filtered, ci, FINDINGS_EXIT_CODE)
+        ci = capture("ci", exports["sarif_output"], ci_args, "filtered", ScanExitCode.FINDINGS.value)
+        verify_exports(report, sarif, ScanExitCode.SUCCESS.value)
+        ci_run = verify_exports(filtered, ci, ScanExitCode.FINDINGS.value)
         # Keep the live scan intact for the walkthrough. Normalize only the download.
         stable = {**report, "scan": {**report["scan"], "duration_seconds": 0.0}}
         downloads[values["json_filename"]] = json.dumps(stable, ensure_ascii=False, indent=4) + "\n"
