@@ -6,7 +6,6 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from secrets_hunter.cli.commands import scan
-from secrets_hunter.cli.options import REPORT_FILE_EXTENSIONS
 
 
 PYTHON_COMMAND = "python3"
@@ -44,13 +43,6 @@ class ExportExample:
 
     def args(self, base: list[str], output: Path | None = None) -> list[str]:
         return [*base, self.flag, str(output or self.filename())]
-
-
-def export_examples(actions) -> dict[str, ExportExample]:
-    return {
-        dest: ExportExample(extension, option_flag(actions[dest]))
-        for dest, extension in REPORT_FILE_EXTENSIONS.items()
-    }
 
 
 def confidence_example(actions, *, fail: bool, threshold: int = CI_THRESHOLD):

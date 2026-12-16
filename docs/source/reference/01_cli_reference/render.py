@@ -1,16 +1,15 @@
 import argparse
 import base64
-import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from urllib.parse import urlsplit
 
+from docs.shared.cli import Cli
+from docs.shared.markdown import prose_cell
 from docs.shared.page import Context, PageData
-from docs.shared.samples import DETECTION_CONFIG, TOKENS, assignments
-from docs.shared.scan_examples import (
-    BRANCH_REVSET, CI_THRESHOLD, ExportExample, confidence_example, export_examples, option_flag,
-)
-from docs.shared.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.samples import DETECTION_CONFIG, TOKENS, assignments, common_value
+from docs.shared.scan_examples import BRANCH_REVSET, CI_THRESHOLD, confidence_example, option_flag
+from docs.shared.scan_output import field_value, run_export, run_scan
 from secrets_hunter.cli.app import normalize_argv
 from secrets_hunter.cli.commands import scan, showconfig, train_model
 from secrets_hunter.cli.exit_codes import ScanExitCode
@@ -38,7 +37,7 @@ METAVARS = {
 def table_description(name: str, text: str | None) -> str:
     if not text or not text.strip() or text == argparse.SUPPRESS:
         raise ValueError(f"Missing CLI description for {name}")
-    return " ".join(text.split()).replace("|", r"\|")
+    return prose_cell(text)
 
 
 def default_cell(action: argparse.Action) -> str:
@@ -53,12 +52,16 @@ def default_cell(action: argparse.Action) -> str:
     return f"`{action.default}`"
 
 
-def join_labels(labels: list[str]) -> str:
-    return ", ".join(labels[:-1]) + " and " + labels[-1] if len(labels) > 1 else labels[0]
+def option_row(
+    flags: str, action: argparse.Action, description: str, *, accepted: str | None = None,
+) -> str:
+    accepted_cell = f"{accepted} | " if accepted is not None else ""
+    return f"| {flags} | {default_cell(action)} | {accepted_cell}{description} |"
 
 
 def choices(items) -> str:
-    return join_labels([f"`{item}`" for item in items])
+    labels = [f"`{item}`" for item in items]
+    return ", ".join(labels[:-1]) + " and " + labels[-1] if len(labels) > 1 else labels[0]
 
 
 def source_rows(sources, values: dict[str, str]) -> str:
@@ -97,11 +100,11 @@ def exit_code_rows(fail_on_findings: str) -> str:
     return "\n".join(rows)
 
 
-def ci_rows(
-    *, baseline_args: list[str], ci_args: list[str], json_export: ExportExample, threshold: int
-) -> str:
+def ci_rows(cli: Cli) -> str:
+    baseline_args = confidence_example(cli.actions, fail=True, threshold=0)
+    json_export = cli.exports["json_output"]
     config = DETECTION_CONFIG.read_text(encoding="utf-8")
-    opaque, = {value for _, value, _ in assignments(config)}
+    opaque = common_value(assignments(config))
     examples = [
         (DETECTION_CONFIG.name, f'{name} = "{opaque}"\n')
         for name in ("api_key", "github_key", "x")
@@ -109,17 +112,14 @@ def ci_rows(
     examples.append((TOKENS.name, TOKENS.read_text(encoding="utf-8")))
 
     def capture(directory: Path, args: list[str], output: Path):
-        process = run_scan_command(
-            directory, json_export.args(args, output),
+        exported = run_export(
+            directory, json_export, args, output,
             expected_exit=(ScanExitCode.SUCCESS.value, ScanExitCode.FINDINGS.value),
         )
-        # Argument errors can share the findings exit code but produce no report.
-        if not output.is_file():
-            raise ValueError(f"Missing CI report {output.name}: {process.stderr.strip()}")
-        report = json.loads(output.read_text(encoding="utf-8"))
+        report = exported.data
         if report["scan"]["status"] != ScanStatus.COMPLETE or report["reporting"]["detected_findings"] != 1:
             raise ValueError(f"Expected one detected finding in a complete scan for {output.name}")
-        return report["findings"], process.returncode == ScanExitCode.FINDINGS.value
+        return report["findings"], exported.exit_code == ScanExitCode.FINDINGS.value
 
     rows = []
     has_boundary_review = False
@@ -132,14 +132,14 @@ def ci_rows(
             directory.mkdir()
             (directory / filename).write_text(source, encoding="utf-8")
             baseline, baseline_fails = capture(directory, baseline_args, root / json_export.filename("baseline"))
-            filtered, fails = capture(directory, ci_args, root / json_export.filename("filtered"))
+            filtered, fails = capture(directory, cli.ci_args, root / json_export.filename("filtered"))
 
         if len(baseline) != 1 or (filtered and filtered != baseline):
             raise ValueError(f"Expected the same single finding before and after filtering {filename}")
         decision = baseline[0]["decision"]
         disposition = Disposition(decision["disposition"])
         score = decision["confidence"]
-        included = score >= threshold
+        included = score >= CI_THRESHOLD
         non_rejected = disposition is not Disposition.REJECT
 
         if bool(filtered) != included:
@@ -148,7 +148,7 @@ def ci_rows(
         if baseline_fails != non_rejected or fails != (included and non_rejected):
             raise ValueError(f"Unexpected CI exit code for {filename}")
 
-        if disposition is Disposition.REVIEW and score == threshold:
+        if disposition is Disposition.REVIEW and score == CI_THRESHOLD:
             has_boundary_review = True
         if disposition is Disposition.REJECT:
             has_rejection = True
@@ -160,28 +160,26 @@ def ci_rows(
     return "\n".join(rows)
 
 
-def truncation_example_values(
-    command, scan_args, options: dict[str, str], exports: dict[str, ExportExample], required: set[str]
-) -> dict[str, str]:
+def truncation_example_values(cli: Cli, required: set[str]) -> dict[str, str]:
     value = base64.b64encode(bytes(range(174))).decode("ascii")
     source = f"API_KEY={value}"
     filename = "sample.env"
-    base = scan_args(filesystem.FILE_SOURCE, target=filename)
-    reveal = options["cli_scan_reveal_findings_flag"]
-    truncate = options["cli_scan_truncate_long_matches_flag"]
-    json_export = exports["json_output"]
+    base = cli.scan_args(filesystem.FILE_SOURCE, target=filename)
+    reveal = option_flag(cli.actions["reveal_findings"])
+    truncate = option_flag(cli.actions["truncate_long_matches"])
+    json_export = cli.exports["json_output"]
     values = {
         "cli_truncation_filename": filename,
         "cli_truncation_source": source,
         "cli_truncation_length": str(len(value)),
-        "cli_truncation_command": command(json_export.args([*base, reveal, truncate])),
+        "cli_truncation_command": cli.command(json_export.args([*base, reveal, truncate])),
         "cli_truncation_head": str(GENERIC_HEAD_CHARS),
         "cli_truncation_tail": str(GENERIC_TAIL_CHARS),
     }
     if required.isdisjoint({"cli_truncation_match", "cli_truncation_rows"}):
         return values
 
-    sarif_export = exports["sarif_output"]
+    sarif_export = cli.exports["sarif_output"]
 
     def capture(*flags: str) -> tuple[str, str]:
         args = [*base, *flags]
@@ -190,10 +188,8 @@ def truncation_example_values(
             (directory / filename).write_text(source + "\n", encoding="utf-8")
             block, = run_scan(directory, args)
             console = field_value(block, "Value:")
-            run_scan_command(directory, json_export.args(args))
-            run_scan_command(directory, sarif_export.args(args))
-            report = json.loads((directory / json_export.filename()).read_text(encoding="utf-8"))
-            sarif = json.loads((directory / sarif_export.filename()).read_text(encoding="utf-8"))
+            report = run_export(directory, json_export, args).data
+            sarif = run_export(directory, sarif_export, args).data
 
         finding, = report["findings"]
         run, = sarif["runs"]
@@ -238,7 +234,6 @@ def render(context: Context) -> PageData:
         raise ValueError("CLI Reference assumes scan is the default command")
 
     actions, command, scan_args = cli.actions, cli.command, cli.scan_args
-    exports = export_examples(actions)
     values = context.shared.cli_values.copy()
     help_commands = []
     command_rows = []
@@ -299,14 +294,12 @@ def render(context: Context) -> PageData:
                     document(f"{key}_usage", usage)
                     document(f"{key}_row", f"| {flags} | {description} |")
                 else:
-                    document(
-                        f"{key}_row",
-                        f"| {flags} | {default_cell(action)} | {CONFIG_FORMAT} file | {description} |"
-                    )
+                    row = option_row(flags, action, description, accepted=f"{CONFIG_FORMAT} file")
+                    document(f"{key}_row", row)
                 continue
-            if prefix == "cli_scan" and action.dest in exports:
+            if prefix == "cli_scan" and action.dest in cli.exports:
                 description = table_description(key, action.help)
-                report_file_rows.append(f"| {flags} | {default_cell(action)} | {description} |")
+                report_file_rows.append(option_row(flags, action, description))
                 continue
             if prefix == "cli_scan" and action.dest in SCAN_OPTION_DESCRIPTIONS:
                 values[key] = flags
@@ -315,25 +308,22 @@ def render(context: Context) -> PageData:
                     description = description.format(revset=f"`{values['cli_scan_git_revset_flag']}`")
                 elif action.dest == "fail_on_findings":
                     description = description.format(exit_code=f"`{ScanExitCode.FINDINGS.value}`")
-                if action.dest == "log_level":
-                    accepted = choices(action.choices)
-                    document(f"{key}_row", f"| {flags} | {default_cell(action)} | {accepted} | {description} |")
-                else:
-                    document(f"{key}_row", f"| {flags} | {default_cell(action)} | {description} |")
+                accepted = choices(action.choices) if action.dest == "log_level" else None
+                document(f"{key}_row", option_row(flags, action, description, accepted=accepted))
                 continue
             if key in pending:
                 field, spec = pending.pop(key)
                 if spec.flag not in action.option_strings or action.default != field.default:
                     raise ValueError(f"CLI does not match ScanOptions for {spec.flag}")
-                document(
-                    f"{key}_row",
-                    f"| {flags} | {default_cell(action)} | {spec.accepted} | {spec.description} |"
+                row = option_row(
+                    flags, action, prose_cell(spec.description), accepted=prose_cell(spec.accepted),
                 )
+                document(f"{key}_row", row)
                 values[key] = flags
                 continue
             if prefix == "cli_train_model":
                 description = table_description(key, train_model.OPTION_DESCRIPTIONS.get(action.dest))
-                train_model_rows.append(f"| {flags} | {default_cell(action)} | {description} |")
+                train_model_rows.append(option_row(flags, action, description))
                 flag = option_flag(action)
                 usage = flag + suffix
                 train_model_usage.append(usage if action.required else f"[{usage}]")
@@ -366,19 +356,14 @@ def render(context: Context) -> PageData:
         raise ValueError(f"CLI is missing scan options: {missing}")
 
     if "cli_ci_rows" in required:
-        values["cli_ci_rows"] = ci_rows(
-            baseline_args=confidence_example(actions, fail=True, threshold=0),
-            ci_args=cli.ci_args,
-            json_export=exports["json_output"],
-            threshold=CI_THRESHOLD,
-        )
+        values["cli_ci_rows"] = ci_rows(cli)
     if any(key.startswith("cli_truncation_") for key in required):
-        values.update(truncation_example_values(command, scan_args, values, exports, required))
+        values.update(truncation_example_values(cli, required))
 
     return PageData({
         **values,
         "cli_filtered_command": command(confidence_example(actions, fail=False)),
-        "cli_export_commands": "\n".join(command(export.args([scan.NAME])) for export in exports.values()),
+        "cli_export_commands": "\n".join(command(export.args([scan.NAME])) for export in cli.exports.values()),
         "cli_console_match_limit": str(ConsoleReporter.MAX_MATCH_CHARS),
         "cli_help_commands": "\n".join(help_commands),
         "cli_default_commands": "\n".join((

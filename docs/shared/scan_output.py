@@ -1,12 +1,15 @@
-"""Capture console findings from the scanner for documentation examples."""
+"""Capture console findings and exported reports for documentation examples."""
 
+import json
 import os
 import re
 import shlex
 import subprocess
 import sys
+from dataclasses import dataclass
 from pathlib import Path
 
+from docs.shared.scan_examples import ExportExample
 from secrets_hunter import cli
 from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.reporters.console_reporter import EvidenceSection
@@ -54,6 +57,35 @@ def run_scan_command(
         raise ValueError(f"{shlex.join(args)} exited with {result.returncode}, expected {expected_exit}\n"
                          f"{result.stderr.strip()}")
     return result
+
+
+@dataclass(frozen=True)
+class ExportResult:
+    args: list[str]
+    raw: str
+    exit_code: int
+
+    @property
+    def data(self) -> dict:
+        return json.loads(self.raw)
+
+
+def run_export(
+    directory: Path,
+    export: ExportExample,
+    base: list[str],
+    output: Path | None = None,
+    *,
+    expected_exit: int | tuple[int, ...] = ScanExitCode.SUCCESS.value,
+) -> ExportResult:
+    output = output or Path(export.filename())
+    args = export.args(base, output)
+    process = run_scan_command(directory, args, expected_exit=expected_exit)
+    path = directory / output
+    # Argument errors can share the findings exit code but produce no report.
+    if not path.is_file():
+        raise ValueError(f"Missing report {output.name}: {process.stderr.strip()}")
+    return ExportResult(args, path.read_text(encoding="utf-8"), process.returncode)
 
 
 def split_findings(stdout: str) -> list[str]:

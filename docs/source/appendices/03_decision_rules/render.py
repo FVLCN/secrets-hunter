@@ -1,6 +1,7 @@
 from inspect import getdoc
 from itertools import groupby
 
+from docs.shared.markdown import phase_label, prose_cell
 from docs.shared.page import Context, PageData
 from secrets_hunter.detection.semantics.policy.decision import (
     FIXTURE_CAP_DISPOSITION,
@@ -13,7 +14,7 @@ def condition(predicate) -> str:
     doc = getdoc(predicate)
     if not doc:
         raise ValueError(f"Missing condition for {predicate.__name__}")
-    return " ".join(doc.split()).replace("|", r"\|")
+    return prose_cell(doc)
 
 
 def render(context: Context) -> PageData:
@@ -23,7 +24,7 @@ def render(context: Context) -> PageData:
     sections = []
     for phase, group in groupby(rules, key=lambda rule: rule.phase):
         rows = [
-            f"## {phase.name.replace('_', ' ').capitalize()}",
+            f"## {phase_label(phase.name)}",
             "",
             "| Priority | Rule | Decision | Confidence | Condition |",
             "|---:|---|---|---:|---|",

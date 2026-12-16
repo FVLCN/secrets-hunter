@@ -3,6 +3,7 @@ import string
 from collections import Counter
 from pathlib import Path
 
+from docs.shared.markdown import decision_cells
 from docs.shared.page import Context, PageData
 from docs.shared.detection_examples import (
     STRIPE_PREFIXES, DetectionExamples, evidence, excerpts, scan_views,
@@ -109,8 +110,7 @@ def stripe_rows(catalog, findings):
             raise ValueError(f"Expected a Stripe pattern for {prefix}")
         pattern = patterns[provider.matched_pattern_id]
         classification = CLASSIFICATIONS[pattern.classification].singular
-        rows.append(f"| `{prefix}` | {pattern.name} | {classification} "
-                    f"| {view.disposition.value.capitalize()} | {view.confidence}% |")
+        rows.append(f"| `{prefix}` | {pattern.name} | {classification} | {decision_cells(view)} |")
     return "\n".join(rows)
 
 

@@ -1,12 +1,12 @@
-import json
 import tomllib
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from docs.shared.cli import Cli
 from docs.shared.page import Context, PageData
 from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE
-from docs.shared.scan_examples import EXAMPLE_DIRECTORY, export_examples, option_flag
-from docs.shared.scan_output import run_scan, run_scan_command
+from docs.shared.scan_examples import EXAMPLE_DIRECTORY, option_flag
+from docs.shared.scan_output import run_export, run_scan, run_scan_command
 from secrets_hunter.cli.commands import scan, showconfig
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.config import load_runtime_config
@@ -86,7 +86,7 @@ def error_rows(directory: Path, flag: str, defaults: str) -> str:
     return "\n".join(rows)
 
 
-def selection_values(directory, flag, json_export, scan_args, command) -> dict[str, str]:
+def selection_values(directory: Path, flag: str, cli: Cli) -> dict[str, str]:
     source = DETECTION_CONFIG.read_text(encoding="utf-8").splitlines()[0]
     root = directory / EXAMPLE_DIRECTORY
     for name in SAMPLE_FILES:
@@ -110,20 +110,20 @@ def selection_values(directory, flag, json_export, scan_args, command) -> dict[s
 
     for overlays in OVERLAYS[1:]:
         args = [scan.NAME, *options(overlays)]
-        values[f"{overlays[-1].stem}_command"] = command(args)
+        values[f"{overlays[-1].stem}_command"] = cli.command(args)
         run_scan(directory, args)
 
     commands = []
     selections = []
-    target = scan_args(filesystem.DIRECTORY_SOURCE, target=EXAMPLE_DIRECTORY)
+    json_export = cli.exports["json_output"]
+    target = cli.scan_args(filesystem.DIRECTORY_SOURCE, target=EXAMPLE_DIRECTORY)
     for overlays in OVERLAYS:
         config = configs[overlays]
         stem = overlays[-1].stem if overlays else "default"
         output = Path(json_export.filename(stem))
-        args = json_export.args([*target, *options(overlays)], output)
-        commands.append(command(args))
-        run_scan_command(directory, args)
-        report = json.loads((directory / output).read_text(encoding="utf-8"))
+        exported = run_export(directory, json_export, [*target, *options(overlays)], output)
+        commands.append(cli.command(exported.args))
+        report = exported.data
         # Every included file contains the same single finding. Scan order can vary.
         paths = {finding["location"]["path"] for finding in report["findings"]}
         rules = PathFilter(**{section: set(getattr(config, section)) for section in showconfig.SECTIONS})
@@ -150,17 +150,16 @@ def selection_values(directory, flag, json_export, scan_args, command) -> dict[s
         ("file", filesystem.FILE_SOURCE, VENDOR_FILE),
         ("root", filesystem.DIRECTORY_SOURCE, VENDOR_FILE.parent),
     ):
-        args = scan_args(mode, target=f"{EXAMPLE_DIRECTORY}/{path}", config=TEAM.name)
+        args = cli.scan_args(mode, target=f"{EXAMPLE_DIRECTORY}/{path}", config=TEAM.name)
         block, = run_scan(directory, args)
-        values[f"{label}_command"] = command(args)
+        values[f"{label}_command"] = cli.command(args)
         values[f"{label}_finding"] = block.splitlines()[0]
     return values
 
 
 def render(context: Context) -> PageData:
     cli = context.shared.cli
-    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
-    flag = option_flag(actions["config"])
+    flag = option_flag(cli.actions["config"])
     values = {"settings": settings_rows(), "extensions": extension_rows()}
     with TemporaryDirectory() as workdir:
         directory = Path(workdir)
@@ -170,13 +169,13 @@ def render(context: Context) -> PageData:
             values[f"{overlay.stem}_filename"] = overlay.name
             values[f"{overlay.stem}_source"] = source.rstrip("\n")
         values["matches"] = matching_rows(values["team_source"])
-        values.update(selection_values(directory, flag, export_examples(actions)["json_output"], scan_args, command))
+        values.update(selection_values(directory, flag, cli))
         for label, args, header in (
             ("default", [showconfig.NAME], "Scanner Runtime Configuration"),
             ("dirs", [showconfig.NAME, flag, TEAM.name, flag, LOCAL.name, "ignore_dirs"], "ignore_dirs ("),
         ):
             output = run_scan_command(directory, args).stdout
-            values[f"{label}_command"] = command(args)
+            values[f"{label}_command"] = cli.command(args)
             values[f"{label}_output"] = output[output.index(header):].rstrip()
         values["errors"] = error_rows(directory, flag, values["default_output"])
     return PageData({f"configuration_{key}": value for key, value in values.items()})

@@ -1,5 +1,6 @@
 from itertools import pairwise
 
+from docs.shared.markdown import decision_cells, phase_label
 from docs.shared.page import Context, PageData
 from docs.shared.detection_examples import DetectionExamples, FileExample, evidence, excerpts
 from docs.shared.samples import SAME_VALUE, assignments
@@ -67,8 +68,7 @@ def context_values(examples: DetectionExamples):
     rows = []
     for name, _, view in examples.context_items:
         matched = ", ".join(f"`{concept}`" for concept in evidence(view))
-        rows.append(f"| `{name}` | {entropy:.2f} | {matched} "
-                    f"| {view.disposition.value.capitalize()} | {view.confidence}% |")
+        rows.append(f"| `{name}` | {entropy:.2f} | {matched} | {decision_cells(view)} |")
 
     return {
         "matched": "\n\n".join(
@@ -101,7 +101,7 @@ def assignment_values(catalog, sample: FileExample):
         by_name[name] = block
         tokens = ", ".join(f"`{token}`" for token in catalog.tokens_for_name(name)) if name else "—"
         label = f"`{name}`" if name else "—"
-        rows.append(f"| {label} | {tokens} | {view.disposition.value.capitalize()} | {view.confidence}% |")
+        rows.append(f"| {label} | {tokens} | {decision_cells(view)} |")
     return {
         "names_rows": "\n".join(rows),
         "identifier_finding": evidence_excerpt(by_name["api_key_id"], EvidenceSection.FACTS, EvidenceSection.MATCHED),
@@ -157,7 +157,7 @@ def credential_evidence_values(examples: DetectionExamples):
         if credential != expected or provider != EvidenceStrength.STRONG:
             raise ValueError(f"Unexpected GitHub or credential evidence for {view.associated_name}")
         name_rows.append(f"| `{view.associated_name}` | {credential.capitalize()} | {provider.capitalize()} "
-                         f"| {view.disposition.value.capitalize()} | {view.confidence}% |")
+                         f"| {decision_cells(view)} |")
 
     signals = [c for c in weak.semantic_analysis.concepts if c.origin == "model"]
     if not signals or any(signal.threshold_hit for signal in signals):
@@ -183,14 +183,14 @@ def phase_rows():
     }
     phases = dict.fromkeys(rule.phase for rule in DEFAULT_REGISTRY.rules)
     return "\n".join(
-        f"| {phase.name.replace('_', ' ').capitalize()} | {descriptions[phase]} |" for phase in phases
+        f"| {phase_label(phase.name)} | {descriptions[phase]} |" for phase in phases
     )
 
 
 def decision_rows(view, *, include_phase=False):
     rows = []
     for rule in view.decision.trace:
-        phase = f" {rule.phase.replace('_', ' ').capitalize()} |" if include_phase else ""
+        phase = f" {phase_label(rule.phase)} |" if include_phase else ""
         rows.append(f"|{phase} `{rule.rule_id}` | {rule.priority} | {rule.disposition.value.capitalize()} "
                     f"| {rule.confidence:.0%} | {'Yes' if rule.selected else 'No'} |")
     return "\n".join(rows)
@@ -223,7 +223,7 @@ def hash_values(sample: FileExample):
     for view, _ in ordered:
         usage = (f"Assigned to `{view.associated_name}`" if view.associated_name
                  else "Compared with a calculated SHA1 digest")
-        rows.append(f"| {usage} | {view.disposition.value.capitalize()} | {view.confidence}% |")
+        rows.append(f"| {usage} | {decision_cells(view)} |")
     return {
         "hash_findings": excerpts([session_block, commit_block]),
         "decision_rows": decision_rows(session),
@@ -352,8 +352,7 @@ def model_values(examples: DetectionExamples):
         if concept is None or concept.threshold_hit is not expected_hit or view.disposition != Disposition.REVIEW:
             raise ValueError(f"Unexpected credential threshold or decision for {command}")
         probability, _, met = signal_cells(concept)
-        rows.append(f"| `{view.location.locator}` | {probability} | {met} "
-                    f"| {view.disposition.value.capitalize()} | {view.confidence}% |")
+        rows.append(f"| `{view.location.locator}` | {probability} | {met} | {decision_cells(view)} |")
         block, = blocks
         values[f"{label}_probability"] = probability
         if label != "fixture":

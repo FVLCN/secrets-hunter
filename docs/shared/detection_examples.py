@@ -7,7 +7,7 @@ from io import StringIO
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from docs.shared.samples import DETECTION_CONFIG, TOKENS, VALUES, assignments
+from docs.shared.samples import DETECTION_CONFIG, TOKENS, VALUES, assignments, common_value
 from docs.shared.scan_output import evidence_excerpt, finding_section, run_scan, split_findings
 from secrets_hunter import ApplicationRuntime, FilesystemSource, SecretsHunter
 from secrets_hunter.cli.source_adapters import filesystem
@@ -87,8 +87,8 @@ class DetectionExamples:
 
         self.context = self.scan_fixture(DETECTION_CONFIG)
         self.context_items = list(assignments(self.context.source, self.context.views))
+        self.opaque = common_value(self.context_items)
         self._validate_context()
-        _, self.opaque, _ = self.context_items[0]
 
         # Both articles use the Google key. Only Detection Methods scans values.py.
         self.values_source = VALUES.read_text(encoding="utf-8")
@@ -107,10 +107,8 @@ class DetectionExamples:
         items = self.context_items
         blocks = self.context.blocks
         outcomes = [view.disposition if view else None for _, _, view in items]
-        if len({value for _, value, _ in items}) != 1 or outcomes != [
-            Disposition.REPORT, Disposition.REVIEW, Disposition.REJECT
-        ]:
-            raise ValueError("config.py must illustrate three decisions for the same value")
+        if outcomes != [Disposition.REPORT, Disposition.REVIEW, Disposition.REJECT]:
+            raise ValueError("Expected config.py to produce Report, Review and Reject in source order")
         if (any(view.detection_method != DetectionMethod.ENTROPY for _, _, view in items)
                 or len({finding_section(block, EvidenceSection.FACTS.header) for block in blocks}) != 1):
             raise ValueError("The three config.py findings must share the same entropy evidence")

@@ -1,16 +1,13 @@
 import ast
-import json
 from pathlib import Path
 from shutil import copyfile
 from tempfile import TemporaryDirectory
 
+from docs.shared.cli import Cli
 from docs.shared.page import Context, PageData
 from docs.shared.samples import SAME_VALUE
-from docs.shared.scan_examples import (
-    BASE_BRANCH, BRANCH_REVSET, CI_THRESHOLD, EXAMPLE_DIRECTORY,
-    confidence_example, export_examples, option_flag,
-)
-from docs.shared.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.scan_examples import BASE_BRANCH, BRANCH_REVSET, CI_THRESHOLD, EXAMPLE_DIRECTORY, option_flag
+from docs.shared.scan_output import ExportResult, field_value, run_export, run_scan
 from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.source_adapters import domain, filesystem, git_history
 from secrets_hunter.models import Disposition, ScanStatus
@@ -41,17 +38,11 @@ def verify_reveal(sample: Path, args: list[str], masked: list[str]) -> list[tupl
 
 
 def verify_export(
-    sample: Path, args: list[str], filename: str, dest: str, matches: list[tuple[int, str]]
+    sample: Path, exported: ExportResult, filename: str, dest: str, matches: list[tuple[int, str]]
 ) -> None:
-    with TemporaryDirectory() as workdir:
-        directory = Path(workdir)
-        copyfile(sample, directory / sample.name)
-        run_scan_command(directory, args)
-        raw = (directory / filename).read_text(encoding="utf-8")
-
-    if any(value in raw for _, value in matches):
+    if any(value in exported.raw for _, value in matches):
         raise ValueError(f"{filename} exposed a fixture value")
-    report = json.loads(raw)
+    report = exported.data
     records = []
     try:
         if dest == "json_output":
@@ -104,40 +95,42 @@ def readme_source_examples(filename: str) -> dict[str, tuple[str, dict[str, str]
     }
 
 
-def command_rows(sample, masked_findings, actions, current_args, scan_args, command) -> str:
+def command_rows(sample: Path, masked_findings: list[str], cli: Cli) -> str:
+    current_args = cli.current_args
     examples = [("Scan the current directory", current_args)]
     source_examples = readme_source_examples(sample.name)
-    for source in actions["source"].choices:
+    for source in cli.actions["source"].choices:
         if source not in source_examples:
             raise ValueError(f"Missing README example for scan source {source!r}")
         task, options = source_examples[source]
-        examples.append((task, scan_args(source, **options)))
+        examples.append((task, cli.scan_args(source, **options)))
 
-    reveal_args = [*current_args, option_flag(actions["reveal_findings"])]
+    reveal_args = [*current_args, option_flag(cli.actions["reveal_findings"])]
     matches = verify_reveal(sample, reveal_args, masked_findings)
     examples.append((
         "Reveal matched values, surrounding context and sensitive evidence",
         reveal_args,
     ))
 
-    for dest, export in export_examples(actions).items():
-        args = export.args(current_args)
-        verify_export(sample, args, export.filename(), dest, matches)
-        examples.append((f"Save a {export.extension.upper()} report", args))
+    for dest, export in cli.exports.items():
+        with TemporaryDirectory() as workdir:
+            directory = Path(workdir)
+            copyfile(sample, directory / sample.name)
+            exported = run_export(directory, export, current_args)
+        verify_export(sample, exported, export.filename(), dest, matches)
+        examples.append((f"Save a {export.extension.upper()} report", exported.args))
 
-    ci_args = confidence_example(actions, fail=True)
+    ci_args = cli.ci_args
     verify_ci_exit(sample, ci_args, CI_THRESHOLD)
     examples.append((f"Fail CI on non-rejected findings with confidence of {CI_THRESHOLD} or higher", ci_args))
-    return "\n".join(f"| {task} | `{command(args)}` |" for task, args in examples)
+    return "\n".join(f"| {task} | `{cli.command(args)}` |" for task, args in examples)
 
 
 def render(context: Context) -> PageData:
     cli = context.shared.cli
-    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
     required = context.required
-    current_args = cli.current_args
-    demo_args = scan_args(filesystem.FILE_SOURCE, target=SAME_VALUE.name)
-    values = {"filename": SAME_VALUE.name, "demo_command": command(demo_args)}
+    demo_args = cli.scan_args(filesystem.FILE_SOURCE, target=SAME_VALUE.name)
+    values = {"filename": SAME_VALUE.name, "demo_command": cli.command(demo_args)}
     if required.isdisjoint({"demo_source", "demo_findings", "command_rows"}):
         return PageData(values)
 
@@ -150,7 +143,5 @@ def render(context: Context) -> PageData:
             masked = run_scan(sample.parent, demo_args)
             values["demo_findings"] = "".join(masked)
             if "command_rows" in required:
-                values["command_rows"] = command_rows(
-                    sample, masked, actions, current_args, scan_args, command
-                )
+                values["command_rows"] = command_rows(sample, masked, cli)
     return PageData(values)

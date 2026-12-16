@@ -7,6 +7,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import get_type_hints
 
+from docs.shared.markdown import prose_cell
 from docs.shared.page import Context, PageData
 from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE, assignments
 from docs.shared.scan_examples import CI_THRESHOLD, EXAMPLE_DIRECTORY
@@ -38,24 +39,24 @@ def source_rows() -> str:
     rows = []
     for mode in BUILTIN_SCAN_MODE_REGISTRY.modes:
         source = mode.source_type
-        description = " ".join((source.__doc__ or "").split())
+        description = prose_cell(source.__doc__ or "")
         # Dataclasses without an explicit docstring get their constructor signature.
         if not description or description.startswith(f"{source.__name__}("):
             raise ValueError(f"Missing source description for {source.__name__}")
-        description = description.replace("|", r"\|")
         rows.append(f"| `{signature(source)}` | {description} |")
     return "\n".join(rows)
 
 
 def option_rows() -> str:
     return "\n".join(
-        f"| `{field.name}` | `{field.default}` | {spec.accepted} | {spec.description} |"
+        f"| `{field.name}` | `{field.default}` "
+        f"| {prose_cell(spec.accepted)} | {prose_cell(spec.description)} |"
         for field, spec in SCAN_OPTION_FIELDS
     )
 
 
 def status_rows() -> str:
-    return "\n".join(f"| `{status.value}` | {status.description} |" for status in ScanStatus)
+    return "\n".join(f"| `{status.value}` | {prose_cell(status.description)} |" for status in ScanStatus)
 
 
 def model_members(model):
@@ -100,7 +101,7 @@ def finding_rows() -> str:
                 continue
             if not description or not description.strip():
                 raise ValueError(f"Missing description for {path}")
-            meanings.append(" ".join(description.split()))
+            meanings.append(description)
             if kind in children:
                 available = model_members(kind)
                 for child in children[kind]:
@@ -109,7 +110,7 @@ def finding_rows() -> str:
                     names.append(f"`{path}.{child}`")
             else:
                 names.append(f"`{path}`")
-        meaning = " ".join(meanings).replace("|", r"\|")
+        meaning = prose_cell(" ".join(meanings))
         rows.append(f"| {', '.join(names)} | {meaning} |")
     if members:
         raise ValueError(f"Missing table rows for {', '.join(members)}")

@@ -5,11 +5,9 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 from docs.shared.page import Context, PageData
-from docs.shared.samples import DETECTION_CONFIG, assignments
-from docs.shared.scan_examples import (
-    CI_THRESHOLD, PYTHON_COMMAND, export_examples, format_command, option_flag,
-)
-from docs.shared.scan_output import field_value, run_scan, run_scan_command
+from docs.shared.samples import DETECTION_CONFIG, assignments, common_value
+from docs.shared.scan_examples import CI_THRESHOLD, PYTHON_COMMAND, format_command, option_flag
+from docs.shared.scan_output import field_value, run_export, run_scan
 from secrets_hunter.cli.exit_codes import ScanExitCode
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.models import Disposition, ScanStatus
@@ -87,17 +85,16 @@ def review(directory, filename):
 
 def render(context: Context) -> PageData:
     cli = context.shared.cli
-    actions, scan_args, command = cli.actions, cli.scan_args, cli.command
     sample = DETECTION_CONFIG
     source = sample.read_text(encoding="utf-8")
-    opaque, = {value for _, value, _ in assignments(source)}
+    opaque = common_value(assignments(source))
     script = REVIEW_SCRIPT.read_text(encoding="utf-8")
-    args = scan_args(filesystem.FILE_SOURCE, target=sample.name)
-    filtered_args = scan_args(filesystem.FILE_SOURCE, target=sample.name, min_confidence=str(CI_THRESHOLD))
-    ci_args = [*filtered_args, option_flag(actions["fail_on_findings"])]
-    exports = export_examples(actions)
+    args = cli.scan_args(filesystem.FILE_SOURCE, target=sample.name)
+    filtered_args = cli.scan_args(filesystem.FILE_SOURCE, target=sample.name, min_confidence=str(CI_THRESHOLD))
+    ci_args = [*filtered_args, option_flag(cli.actions["fail_on_findings"])]
+    exports = cli.exports
     values = {
-        "filename": sample.name, "source": source.rstrip("\n"), "command": command(args),
+        "filename": sample.name, "source": source.rstrip("\n"), "command": cli.command(args),
         "script_name": REVIEW_SCRIPT.name, "script": script.rstrip("\n"),
     }
     downloads = {}
@@ -112,17 +109,14 @@ def render(context: Context) -> PageData:
 
         def capture(label, export, base, stem=None, expected_exit=ScanExitCode.SUCCESS.value):
             filename = export.filename(stem) if stem else export.filename()
-            argv = export.args(base, Path(filename))
-            run_scan_command(directory, argv, expected_exit=expected_exit)
-            raw = (directory / filename).read_text(encoding="utf-8")
-            if opaque in raw:
+            exported = run_export(directory, export, base, Path(filename), expected_exit=expected_exit)
+            if opaque in exported.raw:
                 raise ValueError(f"{filename} exposed the fixture value")
             values[f"{label}_filename"] = filename
-            values[f"{label}_command"] = command(argv)
-            data = json.loads(raw)
+            values[f"{label}_command"] = cli.command(exported.args)
             if stem is None:
-                downloads[filename] = raw
-            return data
+                downloads[filename] = exported.raw
+            return exported.data
 
         report = capture("json", exports["json_output"], args)
         sarif = capture("sarif", exports["sarif_output"], args)
@@ -141,7 +135,7 @@ def render(context: Context) -> PageData:
 
         repeated = directory / "repeated.txt"
         repeated.write_text("x" * DEFAULT_CONTENT_SAFETY_POLICY.max_repeat_run, encoding="utf-8")
-        skip_args = scan_args(filesystem.FILE_SOURCE, target=repeated.name)
+        skip_args = cli.scan_args(filesystem.FILE_SOURCE, target=repeated.name)
         skipped = capture("skipped", exports["json_output"], skip_args, "skipped")
         skip, = skipped["scan"]["skips"]
         if skipped["scan"]["status"] != ScanStatus.COMPLETE:

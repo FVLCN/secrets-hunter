@@ -1,7 +1,7 @@
 """Inputs shared by more than one documentation page."""
 
 import ast
-from collections.abc import Sequence
+from collections.abc import Iterable, Sequence
 from pathlib import Path
 
 from secrets_hunter.reporters.finding_view import FindingView
@@ -33,3 +33,10 @@ def assignments(source: str, views: Sequence[FindingView] = ()):
                 raise ValueError(f"Expected a simple string assignment on line {node.lineno}")
     if by_line:
         raise ValueError(f"Findings outside example assignments on lines {list(by_line)}")
+
+
+def common_value(items: Iterable[tuple[str, str, FindingView | None]]) -> str:
+    values = {value for _, value, _ in items}
+    if len(values) != 1:
+        raise ValueError(f"Expected one distinct assignment value, got {len(values)}")
+    return values.pop()
