@@ -245,10 +245,10 @@ Git scans continue to evaluate repository-relative paths even when the target is
 |---|---|---|
 | Missing configuration file | `--config missing.toml` | CLI error |
 | Incorrect file extension | `--config settings.json` | CLI error |
-| Invalid TOML | `files = [` | Configuration loading fails |
+| Invalid TOML | `[ignore]`<br>`files = [` | Configuration loading fails |
 | Unsupported top-level setting | `secret_patterns = []` | Configuration loading fails |
-| Non-string list entry under `[ignore]` | `dirs = [123]` | Configuration loading fails |
-| Unknown setting under `[ignore]` | `directories = ["vendor"]` | Setting has no effect |
-| Misplaced removal under `[ignore]` | `remove_ignore_dirs = ["build"]` | Setting has no effect |
+| Non-string list entry under `[ignore]` | `[ignore]`<br>`dirs = [123]` | Configuration loading fails |
+| Unknown setting under `[ignore]` | `[ignore]`<br>`directories = ["vendor"]` | Setting has no effect |
+| Misplaced removal under `[ignore]` | `[ignore]`<br>`remove_ignore_dirs = ["build"]` | Setting has no effect |
 
 Use `showconfig` to verify the effective settings before relying on a configuration file.

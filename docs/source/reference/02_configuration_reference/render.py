@@ -8,6 +8,7 @@ from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE
 from docs.shared.scan_examples import EXAMPLE_DIRECTORY, option_flag
 from docs.shared.scan_output import run_export, run_scan, run_scan_command
 from secrets_hunter.cli.commands import scan, showconfig
+from secrets_hunter.cli.options import CONFIG_SUFFIX
 from secrets_hunter.cli.source_adapters import filesystem
 from secrets_hunter.config import load_runtime_config
 from secrets_hunter.config.loader import SUPPORTED_USER_CONFIG_KEYS
@@ -77,12 +78,15 @@ def error_rows(directory: Path, flag: str, defaults: str) -> str:
     for problem, filename, source in examples:
         if source is not None:
             (directory / filename).write_text(source, encoding="utf-8")
-        example = source.splitlines()[-1] if source and filename.endswith(".toml") else f"{flag} {filename}"
+        if source is not None and Path(filename).suffix.lower() == CONFIG_SUFFIX:
+            example = "<br>".join(f"`{line}`" for line in source.splitlines())
+        else:
+            example = f"`{flag} {filename}`"
         result = run_scan_command(directory, [showconfig.NAME, flag, filename], expected_exit=(0, 1, 2))
         if result.returncode == 0 and not result.stdout.rstrip().endswith(defaults):
             raise ValueError(f"{filename} unexpectedly changed the effective settings")
         outcome = {0: "Setting has no effect", 1: "Configuration loading fails", 2: "CLI error"}[result.returncode]
-        rows.append(f"| {problem} | `{example}` | {outcome} |")
+        rows.append(f"| {problem} | {example} | {outcome} |")
     return "\n".join(rows)
 
 

@@ -49,9 +49,9 @@ Before measuring entropy, Secrets Hunter extracts strings from the source text. 
 
 | String type | Example | Default minimum length |
 |---|---|---:|
-| Strings enclosed in single quotes, double quotes or backticks | `token = "01234567"` | ${methods_quoted_min_length} characters |
-| Unquoted strings | `01234567` | ${methods_min_length} characters |
-| Values split from inline assignments using `=` or `:` | `"token=01234567"` | ${methods_min_length} characters |
+| Strings enclosed in single quotes, double quotes or backticks | `token = "${methods_quoted_example}"` | ${methods_quoted_min_length} characters |
+| Unquoted strings | `${methods_unquoted_example}` | ${methods_min_length} characters |
+| Values split from inline assignments using `=` or `:` | `"token=${methods_unquoted_example}"` | ${methods_min_length} characters |
 
 These minimum lengths govern extraction. An extracted string must still pass a detection method to become a candidate.
 

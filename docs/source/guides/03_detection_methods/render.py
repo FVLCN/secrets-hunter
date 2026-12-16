@@ -1,6 +1,7 @@
 import base64
 import string
 from collections import Counter
+from itertools import cycle, islice
 from pathlib import Path
 
 from docs.shared.markdown import decision_cells
@@ -30,6 +31,10 @@ from secrets_hunter.detection.rejection_analyzer import CandidateRejectionAnalyz
 from secrets_hunter.detection.semantics.catalog import ConceptId, EvidenceStrength
 from secrets_hunter.models import DetectionMethod, Disposition
 from secrets_hunter.reporters.console_reporter import EvidenceSection
+
+
+def extraction_example(length: int) -> str:
+    return "".join(islice(cycle(string.digits), length))
 
 
 def entropy_format_rows() -> str:
@@ -261,10 +266,13 @@ def render(context: Context) -> PageData:
             raise ValueError(f"Expected a report for the first {kind.display_name} and rejection for the second")
 
     jwt_block, = examples.jwt.blocks
+    min_length = DEFAULT_SCAN_OPTIONS.min_string_length
     values = {
         "context_findings": excerpts(examples.context.blocks),
-        "min_length": str(DEFAULT_SCAN_OPTIONS.min_string_length),
+        "min_length": str(min_length),
         "quoted_min_length": str(QUOTED_MIN_LENGTH),
+        "unquoted_example": extraction_example(min_length),
+        "quoted_example": extraction_example(QUOTED_MIN_LENGTH),
         "entropy_formats": entropy_format_rows(),
         "base64_padding": "two" if BASE64.max_padding == 2 else str(BASE64.max_padding),
         **strings.fields("values"),
