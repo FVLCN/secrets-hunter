@@ -3,6 +3,7 @@ import base64
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from urllib.parse import urlsplit
 
 from docs.shared.page import Context, PageData
 from docs.shared.samples import DETECTION_CONFIG, TOKENS, assignments
@@ -13,7 +14,10 @@ from docs.shared.scan_output import field_value, run_scan, run_scan_command
 from secrets_hunter.cli.app import normalize_argv
 from secrets_hunter.cli.commands import scan, showconfig, train_model
 from secrets_hunter.cli.defaults import FINDINGS_EXIT_CODE
-from secrets_hunter.cli.source_adapters import filesystem, git_history
+from secrets_hunter.cli.options import (
+    CONFIG_FORMAT, CONFIG_REPEAT_HELP, SCAN_OPTION_DESCRIPTIONS, config_description,
+)
+from secrets_hunter.cli.source_adapters import CLI_SOURCE_ADAPTERS, domain, filesystem, git_history
 from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
 from secrets_hunter.models import Disposition, ScanStatus
 from secrets_hunter.reporters.console_reporter import ConsoleReporter
@@ -22,6 +26,7 @@ from secrets_hunter.reporters.finding_presentation import (
     GENERIC_TAIL_CHARS,
     MASKED_VALUE,
 )
+from secrets_hunter.scanning.modes.domain.url import normalize_domain
 
 
 # Display names for arguments whose parser has no explicit metavar.
@@ -42,6 +47,8 @@ def default_cell(action: argparse.Action) -> str:
     if action.required:
         return "Required"
     if action.default is None:
+        if action.dest == "target":
+            return "Depends on source"
         return "Unlimited" if action.dest == "git_max_count" else "—"
     if isinstance(action.default, bool):
         return "On" if action.default else "Off"
@@ -54,6 +61,34 @@ def join_labels(labels: list[str]) -> str:
 
 def choices(items) -> str:
     return join_labels([f"`{item}`" for item in items])
+
+
+def source_rows(sources, values: dict[str, str]) -> str:
+    rows = []
+    for name in sources:
+        target = CLI_SOURCE_ADAPTERS[name].TARGETS[name]
+        description = table_description(name, target.description)
+        requirements = []
+
+        if name == git_history.GIT_SOURCE:
+            selectors = choices([
+                values["cli_scan_git_staged_flag"], values["cli_scan_git_revset_flag"],
+            ])
+            requirements.append(f"Choose exactly one of {selectors}.")
+
+        if target.default is None:
+            requirements.append(f"`{values['cli_scan_target_flag']}` is required.")
+        else:
+            default = "the current directory" if target.default == "." else f"`{target.default}`"
+            prefix = "The target defaults" if requirements else "Defaults"
+            requirements.append(f"{prefix} to {default}.")
+
+        if name == domain.DOMAIN_SOURCE:
+            scheme = urlsplit(normalize_domain("localhost")).scheme.upper()
+            requirements.append(f"Hostnames without a scheme use {scheme}.")
+
+        rows.append(f"| `{name}` | {description} | {' '.join(requirements)} |")
+    return "\n".join(rows)
 
 
 def ci_rows(
@@ -196,10 +231,12 @@ def render(context: Context) -> PageData:
         raise ValueError("CLI Reference assumes scan is the default command")
 
     actions, command, scan_args = cli.actions, cli.command, cli.scan_args
+    exports = export_examples(actions)
     values = context.shared.cli_values.copy()
     help_commands = []
     command_rows = []
     global_option_rows = []
+    report_file_rows = []
     pending = {
         f"cli_scan_{spec.dest}": (field, spec)
         for field, spec in SCAN_OPTION_FIELDS
@@ -234,6 +271,40 @@ def render(context: Context) -> PageData:
                 description = table_description(key, action.help)
                 global_option_rows.append(f"| {flags} | {description} |")
                 continue
+            if key in {"cli_scan_config", "cli_showconfig_config"}:
+                repeatable = isinstance(action, argparse._AppendAction)
+                show_config = key == "cli_showconfig_config"
+                description = config_description(include_format=show_config)
+                if repeatable:
+                    description += f" {CONFIG_REPEAT_HELP}"
+                description = table_description(key, description)
+                if show_config:
+                    usage = f"[{option_flag(action)}{suffix}]" + ("..." if repeatable else "")
+                    document(f"{key}_usage", usage)
+                    document(f"{key}_row", f"| {flags} | {description} |")
+                else:
+                    document(
+                        f"{key}_row",
+                        f"| {flags} | {default_cell(action)} | {CONFIG_FORMAT} file | {description} |"
+                    )
+                continue
+            if prefix == "cli_scan" and action.dest in exports:
+                description = table_description(key, action.help)
+                report_file_rows.append(f"| {flags} | {default_cell(action)} | {description} |")
+                continue
+            if prefix == "cli_scan" and action.dest in SCAN_OPTION_DESCRIPTIONS:
+                values[key] = flags
+                description = table_description(key, SCAN_OPTION_DESCRIPTIONS[action.dest])
+                if action.dest == "git_max_count":
+                    description = description.format(revset=f"`{values['cli_scan_git_revset_flag']}`")
+                elif action.dest == "fail_on_findings":
+                    description = description.format(exit_code=f"`{FINDINGS_EXIT_CODE}`")
+                if action.dest == "log_level":
+                    accepted = choices(action.choices)
+                    document(f"{key}_row", f"| {flags} | {default_cell(action)} | {accepted} | {description} |")
+                else:
+                    document(f"{key}_row", f"| {flags} | {default_cell(action)} | {description} |")
+                continue
             if key in pending:
                 field, spec = pending.pop(key)
                 if spec.flag not in action.option_strings or action.default != field.default:
@@ -250,13 +321,6 @@ def render(context: Context) -> PageData:
                 values[f"{key}_flag"] = flag
             values[f"{key}_usage"] = flag + suffix
             values[f"{key}_default"] = default_cell(action)
-            if isinstance(action, argparse._AppendAction):
-                values[f"{key}_repeat"] = "Can be supplied multiple times."
-            if key == "cli_scan_source":
-                for source in action.choices:
-                    document(f"cli_source_{source}")
-            elif action.choices:
-                values[f"{key}_choices"] = choices(action.choices)
 
     options(cli.root, "cli", [])
     for name, parser in cli.subcommands.choices.items():
@@ -270,12 +334,13 @@ def render(context: Context) -> PageData:
 
     document("cli_command_rows", "\n".join(command_rows))
     document("cli_global_option_rows", "\n".join(global_option_rows))
+    document("cli_source_rows", source_rows(actions["source"].choices, values))
+    document("cli_report_file_rows", "\n".join(report_file_rows))
 
     if pending:
         missing = ", ".join(spec.flag for _, spec in pending.values())
         raise ValueError(f"CLI is missing scan options: {missing}")
 
-    exports = export_examples(actions)
     if "cli_ci_rows" in required:
         values["cli_ci_rows"] = ci_rows(
             baseline_args=confidence_example(actions, fail=True, threshold=0),

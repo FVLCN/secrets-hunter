@@ -15,7 +15,7 @@ from secrets_hunter import (
     BUILTIN_SCAN_MODE_REGISTRY, FindingPresentationOptions, FindingSelectionOptions,
     ScanFailureKind, ScanModeDefinition, ScanProgressObserver, SecretsHunter,
 )
-from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
+from secrets_hunter.config.settings import MIN_CONFIDENCE_BOUNDS, SCAN_OPTION_FIELDS
 from secrets_hunter.models import Finding, FindingKind, RuleActivation, ScanStatus, SourceLocation
 from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
 
@@ -208,6 +208,7 @@ def render(context: Context) -> PageData:
         "api_internal_failure": ScanFailureKind.INTERNAL.value,
         "api_finding_fields": finding_rows(),
         "api_selection": signature(FindingSelectionOptions),
+        "api_min_confidence_range": "{} to {}".format(*MIN_CONFIDENCE_BOUNDS),
         "api_presentation": signature(FindingPresentationOptions),
         "api_progress": "\n".join(
             signature(method) for name, method in vars(ScanProgressObserver).items()

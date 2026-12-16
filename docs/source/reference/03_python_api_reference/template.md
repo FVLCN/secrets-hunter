@@ -30,7 +30,7 @@ ${api_select}
 ${api_select_output}
 ```
 
-- `${api_selection}` sets the minimum integer percentage from 0 to 100. `select_for_reporting()` returns the qualifying findings in descending confidence order. It applies no disposition filter.
+- `${api_selection}` sets the minimum integer percentage from ${api_min_confidence_range}. `select_for_reporting()` returns the qualifying findings in descending confidence order. It applies no disposition filter.
 - `${api_presentation}` controls the views returned by `present_findings()`. By default, it masks matches, context and sensitive evidence. Set `reveal_findings=True` to expose values and `truncate_long_matches=True` to shorten long matches.
 
 Both operations leave `result.findings` unchanged. The selected findings still contain the original values. For JSON and SARIF examples, see [Working with Reports](${page_working_with_reports_url}).

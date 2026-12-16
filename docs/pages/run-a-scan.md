@@ -54,6 +54,7 @@ File scans report paths relative to the file’s parent directory. Directory sca
 
 A domain scan checks commonly exposed paths and scans the text it receives. Secrets Hunter follows redirects, including redirects to other hosts.
 
+> [!WARNING]
 > Only scan hosts you control or have permission to assess, including redirect destinations.
 
 You can try it locally with the original `src/config.js` sample.

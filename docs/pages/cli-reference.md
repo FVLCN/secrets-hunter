@@ -66,9 +66,11 @@ These options require `--source git`.
 
 | Option | Default | Description |
 |---|---|---|
-| `--staged` | Off | Scan changes staged for the next commit. See [Integration Templates](https://docs.fvlcn.dev/secrets-hunter/integration-templates/) for a pre-commit hook. |
+| `--staged` | Off | Scan changes staged for the next commit. |
 | `--revset REVSET` | — | Git revision expression selecting the commits to scan. |
 | `--max-count N` | Unlimited | Limit the number of selected commits. Requires `--revset` and a positive integer. |
+
+See [Integration Templates](https://docs.fvlcn.dev/secrets-hunter/integration-templates/) for a pre-commit hook.
 
 ```bash
 secrets-hunter scan --source git --revset main..HEAD
@@ -79,12 +81,15 @@ Git history scans report findings on added lines in selected non-merge commits. 
 
 ### Domain
 
+This option requires `--source domain`.
+
 | Option | Default | Description |
 |---|---|---|
-| `--skip-tls-verify` | Off | Disable TLS certificate verification. Requires `--source domain`. |
+| `--skip-tls-verify` | Off | Disable TLS certificate verification. |
 
 Domain scans request a predefined set of paths under the supplied base URL. Secrets Hunter follows HTTP redirects, including redirects to other hosts.
 
+> [!WARNING]
 > Only scan hosts you control or have permission to assess, including redirect destinations.
 
 ### Detection
