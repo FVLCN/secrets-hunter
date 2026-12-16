@@ -32,8 +32,6 @@ from secrets_hunter.scanning.modes.domain.url import normalize_domain
 # Display names for arguments whose parser has no explicit metavar.
 METAVARS = {
     "cli_scan_source": "SOURCE",
-    "cli_train_model_output": "FILE",
-    "cli_train_model_smoothing": "VALUE",
 }
 
 
@@ -246,6 +244,8 @@ def render(context: Context) -> PageData:
     command_rows = []
     global_option_rows = []
     report_file_rows = []
+    train_model_rows = []
+    train_model_usage = []
     pending = {
         f"cli_scan_{spec.dest}": (field, spec)
         for field, spec in SCAN_OPTION_FIELDS
@@ -268,7 +268,14 @@ def render(context: Context) -> PageData:
                     continue
                 values["cli_help_flag"] = option_flag(action)
             if not action.option_strings:
-                document(key, choices(action.choices) if action.choices else action.dest)
+                metavar = action.metavar or action.dest
+                usage = parser._get_formatter()._format_args(action, action.dest)
+                description = table_description(key, action.help)
+                document(f"{key}_usage", usage)
+                document(f"{key}_row", f"| `{metavar}` | {description} |")
+                if key == "cli_showconfig_sections":
+                    note = showconfig.SECTIONS_NOTE.format(sections=choices(action.choices))
+                    document(f"{key}_note", note)
                 continue
             metavar = action.metavar or METAVARS.get(key)
             suffix = f" {metavar}" if metavar else ""
@@ -324,12 +331,16 @@ def render(context: Context) -> PageData:
                 )
                 values[key] = flags
                 continue
+            if prefix == "cli_train_model":
+                description = table_description(key, train_model.OPTION_DESCRIPTIONS.get(action.dest))
+                train_model_rows.append(f"| {flags} | {default_cell(action)} | {description} |")
+                flag = option_flag(action)
+                usage = flag + suffix
+                train_model_usage.append(usage if action.required else f"[{usage}]")
+                if action.dest == "output":
+                    document("cli_training_command", command([train_model.NAME, flag, "model.json"]))
+                continue
             document(key, flags)
-            flag = option_flag(action)
-            if prefix != "cli_scan":
-                values[f"{key}_flag"] = flag
-            values[f"{key}_usage"] = flag + suffix
-            values[f"{key}_default"] = default_cell(action)
 
     options(cli.root, "cli", [])
     for name, parser in cli.subcommands.choices.items():
@@ -347,6 +358,8 @@ def render(context: Context) -> PageData:
     document("cli_report_file_rows", "\n".join(report_file_rows))
     document("cli_exit_code_rows", exit_code_rows(values["cli_scan_fail_on_findings"]))
     document("cli_error_exit", str(ScanExitCode.ERROR.value))
+    document("cli_train_model_usage", " ".join(train_model_usage))
+    document("cli_train_model_option_rows", "\n".join(train_model_rows))
 
     if pending:
         missing = ", ".join(spec.flag for _, spec in pending.values())
@@ -379,5 +392,4 @@ def render(context: Context) -> PageData:
             command([showconfig.NAME, *sections])
             for sections in ((), showconfig.SECTIONS[-1:], showconfig.SECTIONS[:2])
         ),
-        "cli_training_command": command([train_model.NAME, values["cli_train_model_output_flag"], "model.json"]),
     })

@@ -186,15 +186,15 @@ See [Decisions and Confidence](${page_decisions_and_confidence_url}) for how the
 Display the effective ignore settings.
 
 ```text
-${cli_executable} ${cli_showconfig} ${cli_showconfig_config_usage} [SECTION ...]
+${cli_executable} ${cli_showconfig} ${cli_showconfig_config_usage} ${cli_showconfig_sections_usage}
 ```
 
 | Argument | Description |
 |---|---|
 ${cli_showconfig_config_row}
-| `SECTION` | Restrict the output to one or more configuration sections. |
+${cli_showconfig_sections_row}
 
-Available sections are ${cli_showconfig_sections}. Omit the section names to display all sections.
+${cli_showconfig_sections_note}
 
 ```bash
 ${cli_showconfig_commands}
@@ -205,13 +205,12 @@ ${cli_showconfig_commands}
 Train the semantic concept model using the packaged catalogs and training examples.
 
 ```text
-${cli_executable} ${cli_train_model} ${cli_train_model_output_usage} [${cli_train_model_smoothing_usage}]
+${cli_executable} ${cli_train_model} ${cli_train_model_usage}
 ```
 
 | Option | Default | Description |
 |---|---|---|
-| ${cli_train_model_output} | ${cli_train_model_output_default} | Destination for the trained JSON model. |
-| ${cli_train_model_smoothing} | ${cli_train_model_smoothing_default} | Classifier smoothing parameter. Must be a positive, finite number. |
+${cli_train_model_option_rows}
 
 ```bash
 ${cli_training_command}

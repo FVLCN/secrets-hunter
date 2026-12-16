@@ -13,6 +13,10 @@ from ..protocols import SubparserRegistry
 
 NAME = "train-model"
 DESCRIPTION = "Train the semantic concept model from the packaged catalogs."
+OPTION_DESCRIPTIONS = {
+    "output": "Destination for the trained JSON model.",
+    "smoothing": "Classifier smoothing parameter. Must be a positive, finite number.",
+}
 
 
 def register(subparsers: SubparserRegistry) -> None:
@@ -24,13 +28,15 @@ def register(subparsers: SubparserRegistry) -> None:
     parser.add_argument(
         "--output",
         required=True,
-        help="output JSON path",
+        metavar="FILE",
+        help=OPTION_DESCRIPTIONS["output"],
     )
     parser.add_argument(
         "--smoothing",
         type=float,
         default=DEFAULT_CONCEPT_SMOOTHING,
-        help=f"classifier smoothing value (default: {DEFAULT_CONCEPT_SMOOTHING})",
+        metavar="VALUE",
+        help=f"{OPTION_DESCRIPTIONS['smoothing']} (default: %(default)s)",
     )
     parser.set_defaults(command_handler=run, command_validator=validate)
 

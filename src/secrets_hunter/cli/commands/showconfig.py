@@ -12,6 +12,7 @@ from ..validation import validate_config_options
 NAME = "showconfig"
 DESCRIPTION = "Display the effective ignore settings."
 SECTIONS = ["ignore_files", "ignore_extensions", "ignore_dirs"]
+SECTIONS_NOTE = "Available sections are {sections}. Omit the section names to display all sections."
 
 
 def register(subparsers: SubparserRegistry) -> None:
@@ -19,12 +20,14 @@ def register(subparsers: SubparserRegistry) -> None:
         NAME,
         help=DESCRIPTION,
         description=DESCRIPTION,
+        epilog=SECTIONS_NOTE.format(sections=", ".join(SECTIONS)),
     )
     add_config_option(parser)
     parser.add_argument(
         "sections",
         nargs="*",
-        help="specific sections to display; shows all if omitted.",
+        metavar="SECTION",
+        help="Restrict the output to one or more configuration sections.",
         choices=SECTIONS,
     )
     parser.set_defaults(command_handler=run, command_validator=validate)
