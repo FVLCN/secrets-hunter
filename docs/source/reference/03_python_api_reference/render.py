@@ -1,8 +1,11 @@
 import inspect
 import subprocess
 import sys
+from dataclasses import fields
+from enum import Enum
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from typing import get_type_hints
 
 from docs.shared.page import Context, PageData
 from docs.shared.samples import DETECTION_CONFIG, LOCAL, TEAM, VENDOR_FILE, assignments
@@ -13,7 +16,7 @@ from secrets_hunter import (
     ScanFailureKind, ScanModeDefinition, ScanProgressObserver, SecretsHunter,
 )
 from secrets_hunter.config.settings import SCAN_OPTION_FIELDS
-from secrets_hunter.models import DetectionMethod, Disposition, ScanStatus, Severity
+from secrets_hunter.models import Finding, FindingKind, RuleActivation, ScanStatus, SourceLocation
 from secrets_hunter.reporters.finding_presentation import MASKED_VALUE
 
 
@@ -53,6 +56,64 @@ def option_rows() -> str:
 
 def status_rows() -> str:
     return "\n".join(f"| `{status.value}` | {status.description} |" for status in ScanStatus)
+
+
+def model_members(model):
+    hints = get_type_hints(model)
+    members = {
+        f.name: (hints[f.name], f.metadata.get("description"))
+        for f in fields(model) if not f.name.startswith("_")
+    }
+    for name, prop in vars(model).items():
+        if isinstance(prop, property) and not name.startswith("_"):
+            members[name] = get_type_hints(prop.fget)["return"], prop.__doc__
+    return members
+
+
+def finding_rows() -> str:
+    members = model_members(Finding)
+    decision, _ = members.pop("decision")
+    for name, member in model_members(decision).items():
+        members[f"decision.{name}"] = member
+
+    children = {
+        SourceLocation: ("locator", "line"),
+        FindingKind: ("id", "display_name"),
+        RuleActivation: ("rule_id",),
+    }
+    rows = []
+    for group in (
+        ("location",), ("kind",), ("associated_name",), ("match", "context"),
+        ("detection_method",), ("decision.disposition",), ("decision.severity",),
+        ("decision.confidence",), ("decision.confidence_percent",),
+        ("decision.selected_rule", "decision.reasoning"),
+        ("decision.trace",), ("semantic_analysis",),
+    ):
+        names, meanings = [], []
+        for path in group:
+            if path not in members:
+                raise ValueError(f"Unknown or duplicate finding attribute: {path}")
+            kind, description = members.pop(path)
+            if inspect.isclass(kind) and issubclass(kind, Enum):
+                names.append(f"`{path}.value`")
+                meanings.append(labels(kind))
+                continue
+            if not description or not description.strip():
+                raise ValueError(f"Missing description for {path}")
+            meanings.append(" ".join(description.split()))
+            if kind in children:
+                available = model_members(kind)
+                for child in children[kind]:
+                    if child not in available:
+                        raise ValueError(f"Unknown attribute: {path}.{child}")
+                    names.append(f"`{path}.{child}`")
+            else:
+                names.append(f"`{path}`")
+        meaning = " ".join(meanings).replace("|", r"\|")
+        rows.append(f"| {', '.join(names)} | {meaning} |")
+    if members:
+        raise ValueError(f"Missing table rows for {', '.join(members)}")
+    return "\n".join(rows)
 
 
 def example_values() -> dict[str, str]:
@@ -145,9 +206,7 @@ def render(context: Context) -> PageData:
         "api_statuses": status_rows(),
         "api_source_failure": ScanFailureKind.SOURCE.value,
         "api_internal_failure": ScanFailureKind.INTERNAL.value,
-        "api_methods": labels(DetectionMethod),
-        "api_dispositions": labels(Disposition),
-        "api_severities": labels(Severity),
+        "api_finding_fields": finding_rows(),
         "api_selection": signature(FindingSelectionOptions),
         "api_presentation": signature(FindingPresentationOptions),
         "api_progress": "\n".join(

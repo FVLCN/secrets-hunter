@@ -169,13 +169,13 @@ Each item in `result.findings` is a `Finding`. The API does not guarantee confid
 | `location.locator`, `location.line` | Source label, path or effective URL and one-based line number. |
 | `kind.id`, `kind.display_name` | Identifier and display name of the `FindingKind`. |
 | `associated_name` | Name associated with the value, or `None`. |
-| `match`, `context` | Original match and surrounding text. Both may contain secrets. |
+| `match`, `context` | The matched value is unmasked. The surrounding text may also expose secrets. |
 | `detection_method.value` | `pattern`, `entropy` |
 | `decision.disposition.value` | `report`, `review`, `reject` |
 | `decision.severity.value` | `CRITICAL`, `HIGH`, `MEDIUM`, `LOW`, `INFO` |
 | `decision.confidence` | Confidence score from 0 to 1. |
 | `decision.confidence_percent` | The same score rounded to an integer percentage from 0 to 100. |
-| `decision.selected_rule.rule_id`, `decision.reasoning` | Winning rule and its explanation. |
+| `decision.selected_rule.rule_id`, `decision.reasoning` | The winning rule determines disposition and confidence. The reasoning explains why the rule applied. |
 | `decision.trace` | Tuple of matching rules, with the winning entry marked `selected=True`. |
 | `semantic_analysis` | Evidence and model signals when available, otherwise `None`. |
 

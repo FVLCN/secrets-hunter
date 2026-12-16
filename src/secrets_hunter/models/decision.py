@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 
 
@@ -62,7 +62,9 @@ class RuleActivation:
 
 @dataclass(frozen=True)
 class Decision:
-    trace: tuple[RuleActivation, ...]
+    trace: tuple[RuleActivation, ...] = field(metadata={
+        "description": "Tuple of matching rules, with the winning entry marked `selected=True`.",
+    })
 
     def __post_init__(self) -> None:
         selected = tuple(
@@ -76,6 +78,7 @@ class Decision:
 
     @property
     def selected_rule(self) -> RuleActivation:
+        """The winning rule determines disposition and confidence."""
         return next(
             activation
             for activation in self.trace
@@ -84,10 +87,12 @@ class Decision:
 
     @property
     def confidence(self) -> float:
+        """Confidence score from 0 to 1."""
         return self.selected_rule.confidence
 
     @property
     def confidence_percent(self) -> int:
+        """The same score rounded to an integer percentage from 0 to 100."""
         return round(self.confidence * 100)
 
     @property
@@ -100,4 +105,5 @@ class Decision:
 
     @property
     def reasoning(self) -> str:
+        """The reasoning explains why the rule applied."""
         return self.selected_rule.reasoning
