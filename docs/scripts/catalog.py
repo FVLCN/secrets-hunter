@@ -32,6 +32,10 @@ def article_templates() -> list[tuple[str, int, str, Path]]:
 
         path = directory / "template.md"
         if not path.is_file():
+            # Git can leave ignored bytecode behind when switching branches.
+            cache = directory / "__pycache__"
+            if cache.is_dir() and list(directory.iterdir()) == [cache]:
+                continue
             raise ValueError(f"Missing template: {path.relative_to(DOCS)}")
         order = int(match[1])
         slug = match[2].replace("_", "-")

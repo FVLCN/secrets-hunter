@@ -137,7 +137,7 @@ def _scan_exit_code(
         return 1
 
     if fail_on_findings and any(
-        finding.disposition is not Disposition.REJECT
+        finding.decision.disposition is not Disposition.REJECT
         for finding in selected_findings
     ):
         return FINDINGS_EXIT_CODE

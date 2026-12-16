@@ -71,7 +71,11 @@ result = scanner.scan(source)
 print(result.status.value, len(result.findings))
 for finding in result.findings:
     loc = finding.location
-    print(f"{{loc.locator}}:{{loc.line}}  {{finding.disposition.value}}  {{finding.confidence}}%")'''
+    decision = finding.decision
+    print(
+        f"{{loc.locator}}:{{loc.line}}  "
+        f"{{decision.disposition.value}}  {{decision.confidence_percent}}%"
+    )'''
 
     select = f'''from secrets_hunter import FindingPresentationOptions, FindingSelectionOptions
 from secrets_hunter.reporters.finding_presentation import present_findings

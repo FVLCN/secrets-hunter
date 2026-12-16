@@ -58,10 +58,10 @@ class BenchmarkPresentation:
         for observation in report.observations:
             entry = observation.entry
             finding = observation.finding
+            score = "-" if finding is None else f"{finding.decision.confidence_percent}%"
             if entry is None:
                 label = f"{observation.case.case_id}/unexpected"
                 expected = "no_entry"
-                score = "-" if finding is None else f"{finding.confidence}%"
                 result = "✗"
             else:
                 result = "✓" if observation.expectation_met else "✗"
@@ -69,7 +69,6 @@ class BenchmarkPresentation:
                 expected = BenchmarkPresentation._display_disposition(
                     entry.expected_disposition
                 )
-                score = "-" if finding is None else f"{finding.confidence}%"
 
             label = BenchmarkPresentation._truncate_middle(
                 label, MAX_CASE_ENTRY_CHARS

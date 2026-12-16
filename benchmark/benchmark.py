@@ -79,7 +79,7 @@ class Benchmark:
                     item.location.line,
                     item.match,
                     item.kind.id,
-                    item.confidence,
+                    item.decision.confidence_percent,
                 ),
             ):
                 relative_path = self._relative_path(finding, scan_root)
@@ -156,7 +156,7 @@ class Benchmark:
     def _observed_disposition(
         finding: Finding | None,
     ) -> Disposition | NoFinding:
-        return NoFinding.NONE if finding is None else finding.disposition
+        return NoFinding.NONE if finding is None else finding.decision.disposition
 
     @classmethod
     def _expectation_checks(
@@ -219,6 +219,9 @@ class Benchmark:
             )
         )
 
+        actual_confidence = (
+            finding.decision.confidence_percent if finding is not None else None
+        )
         confidence_bounds = None
         confidence_status = CheckStatus.NOT_APPLICABLE
 
@@ -227,10 +230,10 @@ class Benchmark:
             confidence_min, confidence_max = bounds
             confidence_bounds = {"min": confidence_min, "max": confidence_max}
 
-            if finding_expected and finding is not None:
+            if finding_expected and actual_confidence is not None:
                 confidence_status = (
                     CheckStatus.MET
-                    if confidence_min <= finding.confidence <= confidence_max
+                    if confidence_min <= actual_confidence <= confidence_max
                     else CheckStatus.NOT_MET
                 )
 
@@ -239,7 +242,7 @@ class Benchmark:
                 field="confidence",
                 status=confidence_status,
                 expected=confidence_bounds,
-                actual=finding.confidence if finding is not None else None,
+                actual=actual_confidence,
             )
         )
         return tuple(checks)

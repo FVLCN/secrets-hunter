@@ -1,13 +1,14 @@
 from .fact import Fact
-from .finding import (
-    DetectionMethod,
-    Finding,
+from .finding import DetectionMethod, Finding
+from .finding_kind import FindingKind
+from .scan_result import ScanFailure, ScanFailureKind, ScanResult, ScanSkip, ScanStatus
+from .decision import (
+    Decision,
+    Disposition,
+    RuleActivation,
     Severity,
     severity_for_confidence
 )
-from .finding_kind import FindingKind
-from .scan_result import ScanFailure, ScanFailureKind, ScanResult, ScanSkip, ScanStatus
-from .decision import Decision, Disposition, RuleActivation
 from .rejection import (
     RejectionEvidence,
     RejectionEvidenceId,

@@ -9,7 +9,6 @@ from secrets_hunter.models import (
     FindingKind,
     Severity,
     SourceLocation,
-    severity_for_confidence,
 )
 from secrets_hunter.reporters.semantic_analysis_view import SemanticAnalysisView
 from secrets_hunter.reporters.source_location import (
@@ -64,7 +63,7 @@ class FindingView:
 
     @property
     def confidence(self) -> int:
-        return round(self.decision.confidence * 100)
+        return self.decision.confidence_percent
 
     @property
     def confidence_reasoning(self) -> str:
@@ -76,7 +75,7 @@ class FindingView:
 
     @property
     def severity(self) -> Severity:
-        return severity_for_confidence(self.confidence)
+        return self.decision.severity
 
     @property
     def selected_rule_id(self) -> str:

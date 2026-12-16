@@ -8,6 +8,38 @@ class Disposition(StrEnum):
     REJECT = "reject"
 
 
+class Severity(StrEnum):
+    CRITICAL = "CRITICAL"
+    HIGH     = "HIGH"
+    MEDIUM   = "MEDIUM"
+    LOW      = "LOW"
+    INFO     = "INFO"
+
+    def __str__(self) -> str:
+        return self.name
+
+
+def severity_for_confidence(confidence: int) -> Severity:
+    confidence = int(confidence)
+
+    if confidence < 0 or confidence > 100:
+        raise ValueError(f"confidence must be between 0 and 100, got {confidence}")
+
+    if confidence <= 10:
+        return Severity.INFO
+
+    if confidence <= 35:
+        return Severity.LOW
+
+    if confidence <= 69:
+        return Severity.MEDIUM
+
+    if confidence <= 89:
+        return Severity.HIGH
+
+    return Severity.CRITICAL
+
+
 @dataclass(frozen=True)
 class RuleActivation:
     rule_id: str
@@ -53,6 +85,14 @@ class Decision:
     @property
     def confidence(self) -> float:
         return self.selected_rule.confidence
+
+    @property
+    def confidence_percent(self) -> int:
+        return round(self.confidence * 100)
+
+    @property
+    def severity(self) -> Severity:
+        return severity_for_confidence(self.confidence_percent)
 
     @property
     def disposition(self) -> Disposition:

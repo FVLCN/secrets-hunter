@@ -14,10 +14,10 @@ def select_for_reporting(
     selected = (
         finding
         for finding in findings
-        if finding.confidence >= options.min_confidence
+        if finding.decision.confidence_percent >= options.min_confidence
     )
     return sorted(
         selected,
-        key=lambda finding: finding.confidence,
+        key=lambda finding: finding.decision.confidence_percent,
         reverse=True
     )

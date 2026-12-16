@@ -118,11 +118,12 @@ Each item in `result.findings` is a `Finding`. The API does not guarantee confid
 | `associated_name` | Name associated with the value, or `None`. |
 | `match`, `context` | Original match and surrounding text. Both may contain secrets. |
 | `detection_method.value` | ${api_methods} |
-| `disposition.value` | ${api_dispositions} |
-| `severity.value` | ${api_severities} |
-| `confidence`, `decision.confidence` | Rounded integer percentage and the underlying score from 0 to 1. |
-| `decision.selected_rule.rule_id`, `confidence_reasoning` | Winning rule and its explanation. |
-| `decision_trace` | Tuple of matching rules, with the winning entry marked `selected=True`. |
+| `decision.disposition.value` | ${api_dispositions} |
+| `decision.severity.value` | ${api_severities} |
+| `decision.confidence` | Confidence score from 0 to 1. |
+| `decision.confidence_percent` | The same score rounded to an integer percentage from 0 to 100. |
+| `decision.selected_rule.rule_id`, `decision.reasoning` | Winning rule and its explanation. |
+| `decision.trace` | Tuple of matching rules, with the winning entry marked `selected=True`. |
 | `semantic_analysis` | Evidence and model signals when available, otherwise `None`. |
 
 Git history locations include `path` and `commit_sha`. Staged findings use `GitIndexLocation` with a `path` and no commit SHA. HTTP locations include both `requested_url` and `effective_url`.
