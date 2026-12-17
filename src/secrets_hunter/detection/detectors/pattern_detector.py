@@ -57,10 +57,7 @@ class PatternDetector:
                 candidates.append(candidate)
                 continue
 
-            if (
-                self.plan.prefilter is not None
-                and not self.plan.prefilter.search(fragment.content)
-            ):
+            if not self.plan.might_match(fragment.content):
                 continue
 
             for pattern in self.plan.patterns:

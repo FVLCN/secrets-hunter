@@ -32,31 +32,43 @@ class DetectionEngine:
         line: int,
         source_location: SourceLocation
     ) -> list[DetectionCandidate]:
-        entropy_candidates = self.entropy_detector.detect(
-            source,
-            line,
-            source_location,
-            fragments
-        )
         pattern_candidates = self.pattern_detector.detect(
             source,
             line,
             source_location,
             fragments
         )
+
+        if not pattern_candidates:
+            return self.entropy_detector.detect(
+                source,
+                line,
+                source_location,
+                fragments
+            )
+
         pattern_fragments = {
             candidate.fragment.content
             for candidate in pattern_candidates
         }
 
-        return [
-            *pattern_candidates,
-            *(
-                candidate
-                for candidate in entropy_candidates
-                if candidate.fragment.content not in pattern_fragments
-            )
+        remaining_fragments = [
+            fragment
+            for fragment in fragments
+            if fragment.content not in pattern_fragments
         ]
+
+        if not remaining_fragments:
+            return pattern_candidates
+
+        entropy_candidates = self.entropy_detector.detect(
+            source,
+            line,
+            source_location,
+            remaining_fragments
+        )
+
+        return [*pattern_candidates, *entropy_candidates]
 
     def scan_fragment(
         self,

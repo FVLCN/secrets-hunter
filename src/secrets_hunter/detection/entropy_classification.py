@@ -1,3 +1,5 @@
+import math
+
 from collections.abc import Mapping
 from dataclasses import dataclass
 
@@ -32,6 +34,19 @@ class EntropyClassification:
     spec: EntropyFamilySpec
 
 
+def _minimum_length(spec: EntropyFamilySpec) -> int:
+    maximum_length = max(
+        len(alphabet.characters)
+        for alphabet in spec.definition.alphabets
+    )
+
+    return next(
+        length
+        for length in range(1, maximum_length + 1)
+        if math.log2(length) >= spec.threshold
+    )
+
+
 class EntropyClassifier:
     def __init__(
         self,
@@ -42,12 +57,24 @@ class EntropyClassifier:
         self.value_classifier = value_classifier
         self.family_specs = family_specs
 
+        self._minimum_lengths = {
+            family: _minimum_length(spec)
+            for family, spec in family_specs.items()
+        }
+        self._minimum_length = min(self._minimum_lengths.values())
+
     def classify(self, value: str) -> EntropyClassification | None:
+        if len(value) < self._minimum_length:
+            return None
+
         cleaned = strip_hash_prefix(value)
         value_classification = self.value_classifier.classify(cleaned)
         entropy_family = value_classification.entropy_family
 
         if entropy_family is None:
+            return None
+
+        if len(cleaned) < self._minimum_lengths[entropy_family]:
             return None
 
         spec = self.family_specs[entropy_family]

@@ -116,23 +116,27 @@ class SourceFragmenter:
 
     def extract(self, source_fragment: SourceFragment) -> list[LineFragment]:
         fragments: list[LineFragment] = []
+        line = source_fragment.content
 
-        # PEM headers, DB URIs
-        line, pem = self._extract_pem_and_blank(source_fragment)
-        fragments.extend(pem)
-        line, db_conn = self._extract_and_blank(
-            line,
-            CREDENTIAL_URI_RE,
-            DBConnectionFragment
-        )
-        fragments.extend(db_conn)
+        if "-----BEGIN " in line:
+            line, pem = self._extract_pem_and_blank(source_fragment)
+            fragments.extend(pem)
 
-        # 1) collect quoted strings + blank them out
-        line_wo_quotes = line
-        for m in QUOTED_STRING_RE.finditer(line):
-            s = m.group(1) or m.group(2) or m.group(3)
+        if "://" in line:
+            line, db_conn = self._extract_and_blank(
+                line,
+                CREDENTIAL_URI_RE,
+                DBConnectionFragment
+            )
+            fragments.extend(db_conn)
 
-            if s:
+        # 1) collect quoted strings and find unquoted chunks between them
+        if '"' in line or "'" in line or "`" in line:
+            chunks: list[str] = []
+            previous_end = 0
+
+            for match in QUOTED_STRING_RE.finditer(line):
+                s = match.group(1) or match.group(2) or match.group(3)
                 result = self._split_assignment(s)
 
                 if result:
@@ -140,12 +144,22 @@ class SourceFragmenter:
                 elif result is None:
                     fragments.append(GenericStringFragment(s))
 
-            # remove whole quoted span to avoid extracting them twice
-            start, end = m.span()
-            line_wo_quotes = line_wo_quotes[:start] + " " * (end - start) + line_wo_quotes[end:]
+                start, end = match.span()
 
-        # 2) collect other long chunks (unquoted)
-        for chunk in self._chunk_re.findall(line_wo_quotes):
+                if start - previous_end >= self.min_token_length:
+                    chunks.extend(
+                        self._chunk_re.findall(line, previous_end, start)
+                    )
+
+                previous_end = end
+
+            if len(line) - previous_end >= self.min_token_length:
+                chunks.extend(self._chunk_re.findall(line, previous_end))
+        else:
+            chunks = self._chunk_re.findall(line)
+
+        # 2) process unquoted chunks
+        for chunk in chunks:
             cleaned = chunk.strip(VALUE_BOUNDARY_CHARS)
 
             result = self._split_assignment(cleaned)
@@ -154,6 +168,9 @@ class SourceFragmenter:
                 fragments.append(GenericStringFragment(result))
             elif result is None and len(cleaned) >= self.min_token_length:
                 fragments.append(GenericStringFragment(cleaned))
+
+        if len(fragments) < 2:
+            return fragments
 
         seen: set[str] = set()
         unique_strings: list[LineFragment] = []

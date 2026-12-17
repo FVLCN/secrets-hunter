@@ -3,6 +3,7 @@ from dataclasses import dataclass
 
 _IDENTIFIER = r"[a-zA-Z_][a-zA-Z0-9_]*"
 _NAME = rf"({_IDENTIFIER})"
+_SEARCH_NAME = rf"(?<![a-zA-Z0-9_])[0-9]*+{_NAME}"
 _QUOTED_VALUE = r'''["']([^"']+)["']'''
 
 
@@ -20,7 +21,7 @@ def assignment_name() -> str:
     ASCII letters, digits and underscores. Single and double quotes
     around names are optional.
     """
-    return rf'''["']?{_NAME}["']?'''
+    return rf'''["']?{_SEARCH_NAME}["']?'''
 
 
 def _assignment_source(operator: str, value: str) -> str:
@@ -189,7 +190,7 @@ def typed_assignment() -> AssignmentPattern:
     Values must be enclosed in single or double quotes.
     """
     return AssignmentPattern(
-        source=rf"{_NAME}\s*:\s*[^=\n]+\s*=\s*{_QUOTED_VALUE}",
+        source=rf"{_SEARCH_NAME}\s*:\s*[^=\n]+\s*=\s*{_QUOTED_VALUE}",
         examples=(
             'token: str = "abc"',
             'token: str | None = "abc"',

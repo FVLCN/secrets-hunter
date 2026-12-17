@@ -43,14 +43,19 @@ class TestDetectionEngine(unittest.TestCase):
         self.fragmenter.extract.return_value = [shared, other]
 
         pattern = self.candidate(shared, DetectionMethod.PATTERN, "token")
-        overlap = self.candidate(shared, DetectionMethod.ENTROPY, "prefix-token")
         independent = self.candidate(other, DetectionMethod.ENTROPY, "other-value")
         self.pattern.detect.return_value = [pattern]
-        self.entropy.detect.return_value = [overlap, independent]
+        self.entropy.detect.return_value = [independent]
         self.assessor.assess.side_effect = [sentinel.first_finding, sentinel.second_finding]
 
         findings = self.engine.scan_fragment(self.source, self.location)
 
+        self.entropy.detect.assert_called_once_with(
+            self.source.content,
+            self.source.start_line,
+            self.location,
+            [other]
+        )
         assessed = [call.args[0] for call in self.assessor.assess.call_args_list]
         self.assertCountEqual(assessed, [pattern, independent])
         self.assertCountEqual(findings, [sentinel.first_finding, sentinel.second_finding])
