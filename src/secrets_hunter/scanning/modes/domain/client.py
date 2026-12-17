@@ -6,7 +6,7 @@ import urllib.request
 
 from dataclasses import dataclass
 from email.message import Message
-from http.client import HTTPResponse
+from http.client import HTTPException, HTTPResponse
 from typing import Protocol, override
 
 from secrets_hunter._version import __version__
@@ -18,7 +18,11 @@ from secrets_hunter.scanning.read_result import (
     SourceReadFailure,
     SourceReadResult
 )
-from secrets_hunter.scanning.modes.domain.url import is_http_url, normalize_domain
+from secrets_hunter.scanning.modes.domain.url import (
+    http_status_message,
+    is_http_url,
+    normalize_domain
+)
 
 
 class _BinaryResponse(Protocol):
@@ -87,7 +91,7 @@ class DomainClient:
             return SourceCancelled()
 
         if not is_http_url(url):
-            return SourceReadFailure(f"Unsupported URL: {url}")
+            return SourceReadFailure("Unsupported URL")
 
         deadline = time.monotonic() + self.source_timeout_seconds
         current_url, _ = urllib.parse.urldefrag(url)
@@ -122,16 +126,17 @@ class DomainClient:
                     f"{self.MAX_REDIRECTS}"
                 )
 
-            redirected_url = urllib.parse.urljoin(
-                current_url,
-                result.location
-            )
-            redirected_url, _ = urllib.parse.urldefrag(redirected_url)
+            try:
+                redirected_url = urllib.parse.urljoin(
+                    current_url,
+                    result.location
+                )
+                redirected_url, _ = urllib.parse.urldefrag(redirected_url)
+            except ValueError:
+                return SourceReadFailure("Unsupported redirect URL")
 
             if not is_http_url(redirected_url):
-                return SourceReadFailure(
-                    f"Unsupported redirect URL: {redirected_url}"
-                )
+                return SourceReadFailure("Unsupported redirect URL")
 
             current_url = redirected_url
             redirects_followed += 1
@@ -145,15 +150,14 @@ class DomainClient:
         if remaining_timeout <= 0:
             return self._timeout_failure()
 
-        request = urllib.request.Request(
-            url,
-            headers={
-                "User-Agent": f"fvlcn-secrets-hunter v{__version__}"
-            },
-            method="GET"
-        )
-
         try:
+            request = urllib.request.Request(
+                url,
+                headers={
+                    "User-Agent": f"fvlcn-secrets-hunter v{__version__}"
+                },
+                method="GET"
+            )
             with self.opener.open(
                 request,
                 timeout=remaining_timeout
@@ -164,7 +168,7 @@ class DomainClient:
                 status = response.status
 
                 if status < 200 or status >= 300:
-                    return SourceReadFailure(f"HTTP {status}")
+                    return SourceReadFailure(http_status_message(status))
 
                 content_length = self._content_length(
                     response.headers.get("Content-Length")
@@ -192,24 +196,18 @@ class DomainClient:
                 return self._http_error_result(error)
             finally:
                 error.close()
-        except TimeoutError:
+        except (OSError, ValueError, HTTPException) as error:
             if self.cancellation.cancelled:
                 return SourceCancelled()
 
-            return self._timeout_failure()
-        except urllib.error.URLError as error:
-            if self.cancellation.cancelled:
-                return SourceCancelled()
-
-            if isinstance(error.reason, TimeoutError):
+            reason = error.reason if isinstance(error, urllib.error.URLError) else error
+            if isinstance(reason, TimeoutError):
                 return self._timeout_failure()
 
-            return SourceReadFailure(f"Failed to fetch URL: {error}")
-        except (OSError, ValueError) as error:
-            if self.cancellation.cancelled:
-                return SourceCancelled()
+            if isinstance(reason, ConnectionRefusedError) or reason == "connection refused":
+                return SourceReadFailure("Failed to fetch URL: connection refused")
 
-            return SourceReadFailure(f"Failed to fetch URL: {error}")
+            return SourceReadFailure("Failed to fetch URL")
 
     def _http_error_result(
         self,
@@ -221,13 +219,7 @@ class DomainClient:
         if error.code == 404:
             return SourceMissing()
 
-        reason = (
-            str(error.reason).strip()
-            if error.reason is not None
-            else ""
-        )
-        suffix = f" {reason}" if reason else ""
-        return SourceReadFailure(f"HTTP {error.code}{suffix}")
+        return SourceReadFailure(http_status_message(error.code))
 
     def _read_body(
         self,

@@ -23,6 +23,7 @@ from secrets_hunter.scanning.modes.domain.client import (
     DomainClient,
     FetchedHttpResponse
 )
+from secrets_hunter.scanning.modes.domain.url import display_url
 
 logger = logging.getLogger(__name__)
 
@@ -52,13 +53,14 @@ class DomainScanner(BaseScanner):
             self.session.control.cancellation,
             skip_tls_verify=self.skip_tls_verify
         )
-        logger.info(f"Collecting likely sensitive URLs from {domain_client.base_url}...")
+        base_label = display_url(domain_client.base_url)
+        logger.info(f"Collecting likely sensitive URLs from {base_label}...")
         urls = self.collect_urls_to_scan(domain_client)
         return ScanWorkPlan(
-            label=domain_client.base_url,
+            label=base_label,
             events=tuple(
                 ScanWorkItem(
-                    label=url,
+                    label=display_url(url),
                     run=lambda url=url: self.scan_url_response(domain_client, url)
                 )
                 for url in urls
@@ -100,7 +102,7 @@ class DomainScanner(BaseScanner):
                 attempted_items=1,
                 failures=(
                     ScanFailure(
-                        label=url,
+                        label=display_url(url),
                         message=read_result.message
                     ),
                 )

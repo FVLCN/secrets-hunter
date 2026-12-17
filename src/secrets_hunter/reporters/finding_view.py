@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Self
 
 from secrets_hunter.models import (
@@ -7,6 +7,7 @@ from secrets_hunter.models import (
     Disposition,
     Finding,
     FindingKind,
+    HttpLocation,
     Severity,
     SourceLocation,
 )
@@ -15,6 +16,7 @@ from secrets_hunter.reporters.source_location import (
     format_source_location,
     source_location_to_dict
 )
+from secrets_hunter.scanning.modes.domain.url import display_url
 
 
 @dataclass(frozen=True)
@@ -42,12 +44,20 @@ class FindingView:
             if finding.associated_name
             else finding.kind.display_name
         )
+        location = finding.location
+        if isinstance(location, HttpLocation):
+            location = replace(
+                location,
+                requested_url=display_url(location.requested_url),
+                effective_url=display_url(location.effective_url)
+            )
+
         return cls(
             title=(
                 f"Hardcoded {title_subject} at "
-                f"{format_source_location(finding.location)}"
+                f"{format_source_location(location)}"
             ),
-            location=finding.location,
+            location=location,
             kind=finding.kind,
             match=match,
             context=context,

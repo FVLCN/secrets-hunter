@@ -3,8 +3,7 @@ import logging
 import os
 import re
 
-from http import HTTPStatus
-from urllib.parse import quote_from_bytes, urlsplit
+from urllib.parse import quote_from_bytes
 
 from secrets_hunter import __version__
 from secrets_hunter.models import (
@@ -18,24 +17,16 @@ from secrets_hunter.reporters.source_location import (
     source_location_kind,
     source_location_to_dict
 )
+from secrets_hunter.scanning.modes.domain.url import display_url, http_status_message
 
 logger = logging.getLogger(__name__)
 
 
 def _safe_failure_label(label: str) -> str:
-    if not label.lower().startswith(("http://", "https://")):
-        return label
+    if label.lower().startswith(("http://", "https://")):
+        return display_url(label)
 
-    try:
-        url = urlsplit(label)
-    except ValueError:
-        return "HTTP source"
-
-    return url._replace(
-        netloc=url.netloc.rsplit("@", 1)[-1],
-        query="",
-        fragment=""
-    ).geturl()
+    return label
 
 
 def _safe_failure_message(failure: ScanFailure) -> str:
@@ -44,10 +35,7 @@ def _safe_failure_message(failure: ScanFailure) -> str:
         return "Internal scanner error"
 
     if match := re.match(r"HTTP ([0-9]{3})\b", failure.message):
-        code = int(match[1])
-        if code in HTTPStatus:
-            return f"HTTP {code} {HTTPStatus(code).phrase}"
-        return f"HTTP {code}"
+        return http_status_message(int(match[1]))
 
     if failure.message in {
         "HTTP redirect loop detected",

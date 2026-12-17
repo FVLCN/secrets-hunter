@@ -1,5 +1,7 @@
 import urllib.parse
 
+from http import HTTPStatus
+
 
 ALLOWED_URL_SCHEMES = frozenset({"http", "https"})
 
@@ -34,5 +36,37 @@ def normalize_domain(domain: str) -> str:
 
 
 def is_http_url(url: str) -> bool:
-    parsed = urllib.parse.urlparse(url)
+    try:
+        parsed = urllib.parse.urlparse(url)
+    except ValueError:
+        return False
+
     return parsed.scheme in ALLOWED_URL_SCHEMES and bool(parsed.netloc)
+
+
+def display_url(value: str) -> str:
+    value = value.strip()
+    absolute = "://" in value
+
+    try:
+        url = urllib.parse.urlsplit(
+            value if absolute else f"//{value}"
+        )
+        if not url.hostname:
+            return "HTTP source"
+    except ValueError:
+        return "HTTP source"
+
+    cleaned = url._replace(
+        netloc=url.netloc.rsplit("@", 1)[-1],
+        query="",
+        fragment=""
+    ).geturl()
+
+    return cleaned if absolute else cleaned.removeprefix("//")
+
+
+def http_status_message(code: int) -> str:
+    if code in HTTPStatus:
+        return f"HTTP {code} {HTTPStatus(code).phrase}"
+    return f"HTTP {code}"

@@ -9,6 +9,7 @@ from secrets_hunter.models import (
     SourceLocation,
     TextLocation
 )
+from secrets_hunter.scanning.modes.domain.url import display_url
 
 
 @dataclass(frozen=True)
@@ -38,7 +39,7 @@ class SourceIdentity:
         effective_url: str
     ) -> "SourceIdentity":
         return cls(
-            display_label=effective_url,
+            display_label=display_url(effective_url),
             location=HttpLocation(
                 requested_url=requested_url,
                 effective_url=effective_url,
