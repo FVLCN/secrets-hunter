@@ -25,6 +25,7 @@ def _count_label(count: int, singular: str) -> str:
 
 class TerminalScanProgressObserver(ScanProgressObserver):
     FILE_PROGRESS_STEP = 100
+    _single_source_progress_only = True
 
     def __init__(
         self,

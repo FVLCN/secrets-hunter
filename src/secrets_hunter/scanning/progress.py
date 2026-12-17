@@ -68,6 +68,7 @@ class IsolatedScanProgressObserver:
         self._observer = observer
         self._lock = RLock()
         self._enabled = True
+        self._report_source_progress = type(observer) is not NullScanProgressObserver
 
     def _notify(
         self,
@@ -96,6 +97,9 @@ class IsolatedScanProgressObserver:
         *,
         single_source: bool
     ) -> None:
+        if vars(type(self._observer)).get("_single_source_progress_only") is True:
+            self._report_source_progress = single_source
+
         self._notify(
             "scan_started",
             self._observer.scan_started,
@@ -116,6 +120,12 @@ class IsolatedScanProgressObserver:
         label: str,
         current_line: int
     ) -> None:
+        if (
+            not self._report_source_progress
+            and "source_progress" not in getattr(self._observer, "__dict__", ())
+        ):
+            return
+
         self._notify(
             "source_progress",
             self._observer.source_progress,

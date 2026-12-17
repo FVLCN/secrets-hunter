@@ -121,12 +121,16 @@ def _hash_call_label(node: ast.Call) -> str:
 
 
 @lru_cache(maxsize=256)
-def _python_statement(text: str) -> ast.Module | None:
+def _python_statement(text: str) -> tuple[ast.Module | None, bool]:
     try:
         tree = ast.parse(textwrap.dedent(text))
-        return tree if len(tree.body) == 1 else None
     except (SyntaxError, ValueError, RecursionError):
-        return None
+        return None, False
+
+    if len(tree.body) == 1:
+        return tree, False
+
+    return None, len(tree.body) > 1
 
 
 def _python_facts(
@@ -134,13 +138,25 @@ def _python_facts(
     line: int,
     value: str
 ) -> dict[FactId, Fact]:
+    if not any('"' in part or "'" in part for part in lines):
+        return {}
+
     facts: dict[FactId, Fact] = {}
     index = line - 1
+    can_prune = all(part.endswith("\n") for part in lines[:-1])
+
     for start in range(index, -1, -1):
         for end in range(index + 1, len(lines) + 1):
-            tree = _python_statement("".join(lines[start:end]))
+            tree, multiple_statements = _python_statement(
+                "".join(lines[start:end])
+            )
+
+            if multiple_statements and can_prune:
+                break
+
             if tree is None:
                 continue
+
             literals = [
                 node for node in ast.walk(tree)
                 if isinstance(node, ast.Constant)
