@@ -1,141 +1,148 @@
-import subprocess
-import tempfile
 import unittest
-
 from pathlib import Path
 from unittest.mock import patch
 
-from secrets_hunter.scan_modes.git_history.reader import GitHistoryReader
+from secrets_hunter.scanning.cancellation import ScanCancellation
+from secrets_hunter.scanning.failures import OperationalScanError
+from secrets_hunter.scanning.modes.git_history.process import GitProcessRunner
+from secrets_hunter.scanning.modes.git_history.reader import GitHistoryReader, StagedChange
+from secrets_hunter.scanning.read_result import SourceBytes, SourceReadFailure
 
-TOKEN = "ghp_aB7xY2nQ9mK4pL6rT8vW1zC3dE5fG0hJ2sN"
+
+COMMIT_SHA = "a" * 40
 
 
 class TestGitHistoryReader(unittest.TestCase):
     def setUp(self):
-        self.tmp = tempfile.TemporaryDirectory()
-        self.repo = Path(self.tmp.name)
-        self._initialize_git_repo()
-        self.commit_sha = self._commit_secret_file()
-
-    def tearDown(self):
-        self.tmp.cleanup()
-
-    def _initialize_git_repo(self):
-        self._git("init")
-        self._git("branch", "-M", "main")
-        self._git("config", "user.email", "test@fvlcn.dev")
-        self._git("config", "user.name", "Test User")
-
-    def _commit_secret_file(self) -> str:
-        return self._commit_file(
-            "secrets.txt",
-            f"GITHUB_TOKEN='{TOKEN}'\n",
-            "add secrets file"
+        root = Path.cwd()
+        self.run_git = self.enterContext(patch.object(GitProcessRunner, "run"))
+        self.run_git.return_value = bytes(root) + b"\n"
+        self.reader = GitHistoryReader(
+            root,
+            max_source_bytes=1024,
+            source_timeout_seconds=5,
+            cancellation=ScanCancellation(),
         )
+        # The constructor has already looked up the repository root.
+        self.run_git.reset_mock()
 
-    def _commit_file(self, repo_rel_path: str, contents: str, message: str) -> str:
-        path = self.repo / repo_rel_path
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(contents, encoding="utf-8")
-        self._git("add", repo_rel_path)
-        self._git("commit", "-m", message)
-        return self._git("rev-parse", "HEAD").stdout.strip()
+    def test_repository_root_preserves_trailing_whitespace(self):
+        for suffix in (" ", "\t", "\n"):
+            with self.subTest(suffix=suffix):
+                root = Path.cwd() / f"repo{suffix}"
+                self.run_git.return_value = bytes(root) + b"\n"
 
-    def test_scans_single_commit(self):
-        reader = GitHistoryReader(self.repo)
-        commits = reader.list_commits(f"{self.commit_sha}^!")
-        self.assertEqual(commits, [self.commit_sha])
+                self.assertEqual(
+                    self.reader._find_repo_root(Path.cwd()),
+                    root,
+                )
 
-    def test_scans_pr_commit_range(self):
-        self._git("checkout", "-b", "feature/pr-scan")
-        feature_commit = self._commit_file(
-            "pr.env",
-            f"GITHUB_TOKEN='{TOKEN}'\n",
-            "add pr secret"
-        )
-        reader = GitHistoryReader(self.repo)
-        commits = reader.list_commits("main..HEAD")
-        self.assertEqual(commits, [feature_commit])
-        self.assertEqual(reader.list_changed_files(feature_commit), ["pr.env"])
+    def test_list_commits_bounds_count_and_treats_revset_as_operand(self):
+        self.run_git.return_value = f"{COMMIT_SHA}\n".encode()
 
-    def test_scans_named_branch(self):
-        self._git("checkout", "-b", "feature/random-branch")
-        branch_commit = self._commit_file(
-            "branch.env",
-            f"GITHUB_TOKEN='{TOKEN}'\n",
-            "add branch secret"
-        )
-        self._git("checkout", "main")
-        reader = GitHistoryReader(self.repo)
-        commits = reader.list_commits("feature/random-branch")
-        self.assertIn(branch_commit, commits)
+        commits = self.reader.list_commits("--all", max_count=1)
 
-    def test_detects_repo_root_from_file_target(self):
-        handler = GitHistoryReader(self.repo / "secrets.txt")
-        self.assertEqual(handler.repo_root, self.repo.resolve())
-
-    def test_lists_commits_with_max_count(self):
-        handler = GitHistoryReader(self.repo)
-        self.assertEqual(handler.list_commits("HEAD", max_count=1), [self.commit_sha])
-
-    def test_option_like_revset_is_not_treated_as_git_option(self):
-        handler = GitHistoryReader(self.repo)
-
-        with self.assertRaises(RuntimeError):
-            handler.list_commits("--all")
-
-    def test_lists_changed_files(self):
-        handler = GitHistoryReader(self.repo)
-        self.assertEqual(handler.list_changed_files(self.commit_sha), ["secrets.txt"])
-
-    def test_reads_blob(self):
-        handler = GitHistoryReader(self.repo)
+        self.assertEqual(commits, [COMMIT_SHA])
         self.assertEqual(
-            handler.read_blob(self.commit_sha, "secrets.txt"),
-            f"GITHUB_TOKEN='{TOKEN}'\n".encode(),
+            self.run_git.call_args.args[0],
+            ["rev-list", "--reverse", "--max-count", "1", "--end-of-options", "--all"],
         )
 
-    def test_missing_blob_returns_none(self):
-        handler = GitHistoryReader(self.repo)
-        self.assertIsNone(handler.read_blob(self.commit_sha, "missing.txt"))
+    def test_list_changed_files_preserves_newlines_in_paths(self):
+        self.run_git.return_value = b"one.env\0line\nbreak.env\0"
 
-    def test_rejects_invalid_commit_for_changed_files_before_subprocess(self):
-        handler = GitHistoryReader(self.repo)
+        self.assertEqual(
+            self.reader.list_changed_files(COMMIT_SHA),
+            ["one.env", "line\nbreak.env"],
+        )
+        self.assertIn("-z", self.run_git.call_args.args[0])
 
-        with patch("subprocess.run") as run:
-            with self.assertRaises(ValueError):
-                handler.list_changed_files("--help")
+    def test_staged_changes_preserve_paths_and_select_changed_regular_files(self):
+        for width in (40, 64):
+            with self.subTest(width=width):
+                old, new, zero = "a" * width, "b" * width, "0" * width
+                self.run_git.return_value = (
+                    f":000000 100644 {zero} {new} A\0new.js\0"
+                    f":100644 100644 {old} {new} R085\0old.js\0line\nbreak.js\0"
+                    f":100644 100644 {old} {old} C100\0src.js\0copy.js\0"
+                    f":100644 100644 {old} {old} R100\0a.js\0b.js\0"
+                    f":100644 100755 {old} {old} M\0mode.js\0"
+                    f":100644 000000 {old} {zero} D\0gone.js\0"
+                    f":100644 120000 {old} {new} T\0link\0"
+                    f":000000 160000 {zero} {new} A\0module\0"
+                ).encode()
+                self.assertEqual(self.reader.list_staged_changes(), [
+                    StagedChange("new.js", None, new),
+                    StagedChange("line\nbreak.js", old, new),
+                    StagedChange("copy.js", None, old),
+                ])
 
-        run.assert_not_called()
+    def test_incomplete_or_unmerged_index_fails_closed(self):
+        zero = "0" * 40
+        for record in (
+            "bad header\0file\0",
+            f":000000 100644 {zero} {COMMIT_SHA} A\0truncated",
+            f":100644 100644 {COMMIT_SHA} {COMMIT_SHA} R100\0old\0",
+            f":000000 000000 {zero} {zero} U\0conflict.js\0",
+        ):
+            with self.subTest(record=record), self.assertRaises(OperationalScanError):
+                self.run_git.return_value = record.encode()
+                self.reader.list_staged_changes()
 
-    def test_rejects_invalid_commit_for_blob_before_subprocess(self):
-        handler = GitHistoryReader(self.repo)
+    def test_staged_hunks_use_the_captured_blob_ids(self):
+        new = "b" * 40
+        self.assertIsNone(self.reader.staged_added_lines(StagedChange("f", None, new)))
+        self.run_git.assert_not_called()
+        self.run_git.return_value = b"@@ -2 +2 @@\n-old\n+new\r@@ -0,0 +99 @@\n"
+        change = StagedChange("f", COMMIT_SHA, new)
+        self.assertEqual(self.reader.staged_added_lines(change), {2})
+        self.assertEqual(self.run_git.call_args.args[0][-3:], [COMMIT_SHA, new, "--"])
 
-        with patch("subprocess.run") as run:
-            with self.assertRaises(ValueError):
-                handler.read_blob("--help", "secrets.txt")
+    def test_list_added_lines_parses_zero_context_hunks(self):
+        replacement = b"@@ -4 +4 @@\n-old\n+new\n"
+        insertion = b"@@ -8,0 +9,3 @@\n+alpha\n+beta\n+gamma\n"
+        deletion = b"@@ -12,2 +11,0 @@\n-old-a\n-old-b\n"
 
-        run.assert_not_called()
+        cases = (
+            ("omitted count means one", replacement, {4}),
+            ("three inserted lines", insertion, {9, 10, 11}),
+            ("deletion only", deletion, set()),
+            ("two separate hunks", replacement + insertion, {4, 9, 10, 11}),
+        )
+        for name, diff, expected in cases:
+            with self.subTest(case=name):
+                self.run_git.return_value = diff
+                self.assertEqual(self.reader.list_added_lines(COMMIT_SHA, "one.env"), expected)
+                self.assertIn("--unified=0", self.run_git.call_args.args[0])
 
-    def test_rejects_invalid_commit_for_added_lines_before_subprocess(self):
-        handler = GitHistoryReader(self.repo)
+    def test_read_blob_returns_source_bytes(self):
+        self.run_git.side_effect = [b"4\n", b"data"]
 
-        with patch("subprocess.run") as run:
-            with self.assertRaises(ValueError):
-                handler.list_added_lines("--help", "secrets.txt")
+        result = self.reader.read_blob(COMMIT_SHA, "one.env")
 
-        run.assert_not_called()
+        self.assertEqual(result, SourceBytes(b"data"))
 
-    def _git(self, *args):
-        result = subprocess.run(
-            ["git", *args],
-            cwd=self.repo,
-            capture_output=True,
-            text=True,
-            check=False
+    def test_missing_blob_returns_source_read_failure(self):
+        self.run_git.side_effect = OperationalScanError("missing object")
+
+        result = self.reader.read_blob(COMMIT_SHA, "missing.env")
+
+        self.assertIsInstance(result, SourceReadFailure)
+        self.assertIn("missing object", result.message)
+        self.run_git.assert_called_once()
+        self.assertEqual(
+            self.run_git.call_args.args[0],
+            ["cat-file", "-s", f"{COMMIT_SHA}:missing.env"],
         )
 
-        if result.returncode != 0:
-            self.fail(f"git {' '.join(args)} failed: {result.stderr}")
-
-        return result
+    def test_invalid_object_id_rejected_before_running_git(self):
+        for method, args in (
+            (self.reader.list_changed_files, ()),
+            (self.reader.read_blob, ("one.env",)),
+            (self.reader.read_blob_by_oid, ()),
+            (self.reader.list_added_lines, ("one.env",)),
+        ):
+            with self.subTest(method=method.__name__):
+                with self.assertRaises(ValueError):
+                    method("--help", *args)
+                self.run_git.assert_not_called()

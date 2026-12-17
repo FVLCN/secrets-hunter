@@ -1,98 +1,32 @@
-from dataclasses import dataclass, replace, asdict
-from enum import Enum, IntEnum
+from dataclasses import dataclass, field
+from enum import StrEnum
 
-from secrets_hunter.detection.fragmenter import LineFragment
-
-REPORT_EXCLUDED_FIELDS = {"fragment"}
-
-
-class Severity(str, Enum):
-    CRITICAL = "CRITICAL"
-    HIGH     = "HIGH"
-    MEDIUM   = "MEDIUM"
-    LOW      = "LOW"
-    INFO     = "INFO"
-
-    def __str__(self) -> str:
-        return self.name
+from .decision import Decision
+from .finding_kind import FindingKind
+from .semantic_analysis import SemanticAnalysisResult
+from .source_location import SourceLocation
 
 
-class DetectionMethod(str, Enum):
+class DetectionMethod(StrEnum):
     PATTERN = "pattern"
     ENTROPY = "entropy"
 
 
-class Confidence(IntEnum):
-    REJECTED                           = 0
-    HIGH_ENTROPY_NO_ASSIGNMENT_CONTEXT = 5
-    HIGH_ENTROPY_WITH_ASSIGNMENT       = 75
-    VERIFIED                           = 100
-
-
 @dataclass(frozen=True)
 class Finding:
-    title: str
-    file: str
-    line: int
-    type: str
-    match: str
-    context: str
-    severity: Severity
-    confidence_reasoning: str
+    location: SourceLocation = field(metadata={
+        "description": "Source label, path or effective URL and one-based line number.",
+    })
+    kind: FindingKind = field(metadata={
+        "description": "Identifier and display name of the `FindingKind`.",
+    })
+    match: str = field(metadata={"description": "The matched value is unmasked."})
+    context: str = field(metadata={"description": "The surrounding text may also expose secrets."})
     detection_method: DetectionMethod
-    confidence: Confidence
-    fragment: LineFragment
-    context_var: str | None = None
-    commit: str | None = None
-    vulnerable_url: str | None = None
-
-    def to_display(self) -> dict[str, object]:
-        data = asdict(self)
-
-        for field in REPORT_EXCLUDED_FIELDS:
-            data.pop(field, None)
-
-        return data
-
-    def reject(self, confidence_reasoning: str) -> 'Finding':
-        return replace(
-            self,
-            severity=Severity.INFO,
-            confidence=Confidence.REJECTED,
-            confidence_reasoning=confidence_reasoning
-        )
-
-    def mask(self) -> 'Finding':
-        return replace(
-            self,
-            match="***MASKED***",
-            context="***MASKED***"
-        )
-
-    def with_match(self, match: str) -> 'Finding':
-        return replace(self, match=match)
-
-    def with_commit(self, commit: str) -> 'Finding':
-        return replace(self, commit=commit)
-
-    def with_vulnerable_url(self, vulnerable_url: str) -> 'Finding':
-        return replace(self, vulnerable_url=vulnerable_url)
-
-    def with_context(
-        self,
-        var: str,
-        severity: Severity,
-        confidence: Confidence,
-        reasoning: str | None = None
-    ) -> 'Finding':
-        kwargs = {
-            'context_var': var,
-            'severity': severity,
-            'confidence': confidence,
-            'title': f'Hardcoded {var.replace("_", " ")} at {self.file}:{self.line}'
-        }
-
-        if reasoning:
-            kwargs['confidence_reasoning'] = reasoning
-
-        return replace(self, **kwargs)
+    decision: Decision
+    associated_name: str | None = field(default=None, metadata={
+        "description": "Name associated with the value, or `None`.",
+    })
+    semantic_analysis: SemanticAnalysisResult | None = field(default=None, metadata={
+        "description": "Evidence and model signals when available, otherwise `None`.",
+    })

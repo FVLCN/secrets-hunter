@@ -1,13 +1,13 @@
 [build-system]
-requires = ["setuptools>=65.0"]
+requires = ["setuptools>=77.0.3"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "secrets-hunter"
-version = "0.8.1"
-description = "The Secrets Scanner that respects your time"
+version = "0.9.0"
+description = "Context-aware secrets detection with explainable decisions"
 readme = { file = "README.md", content-type = "text/markdown" }
-requires-python = ">=3.11"
+requires-python = ">=3.12"
 license = "MIT"
 license-files = ["LICENSE"]
 keywords = ["security", "secrets", "scanner", "git", "ci"]
@@ -17,7 +17,9 @@ authors = [
 
 [project.urls]
 Repository = "https://github.com/FVLCN/secrets-hunter"
-Homepage = "https://fvlcn.dev"
+Homepage = "https://fvlcn.dev/secrets-hunter/"
+Documentation = "https://docs.fvlcn.dev/secrets-hunter/"
+Benchmark = "https://fvlcn.dev/secrets-hunter/benchmark/"
 
 [project.scripts]
 secrets-hunter = "secrets_hunter.cli:main"
@@ -25,10 +27,12 @@ secrets-hunter = "secrets_hunter.cli:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 include = ["secrets_hunter*"]
-exclude = ["tests*"]
 
 [tool.setuptools]
 include-package-data = true
 
 [tool.setuptools.package-data]
-secrets_hunter = ["config/*.toml"]
+"secrets_hunter.config" = [
+    "**/*.toml",
+    "semantics/semantic_concept_model.json",
+]

@@ -1,0 +1,145 @@
+"""Prepare and capture the examples shared by the detection and decision articles."""
+
+from contextlib import redirect_stdout
+from dataclasses import dataclass
+from functools import partial
+from io import StringIO
+from pathlib import Path
+
+from docs.shared.cli import Cli
+from docs.shared.samples import DETECTION_CONFIG, TOKENS, VALUES, assignments, common_value
+from docs.shared.scan_output import evidence_excerpt, finding_section, run_scan, split_findings
+from secrets_hunter import ApplicationRuntime, FilesystemSource, SecretsHunter
+from secrets_hunter.cli.source_adapters import filesystem
+from secrets_hunter.config import DEFAULT_FINDING_PRESENTATION_OPTIONS, DEFAULT_FINDING_SELECTION_OPTIONS
+from secrets_hunter.detection.finding_kinds import JWT_TOKEN_KIND
+from secrets_hunter.detection.value_analysis import ValueAnalyzer
+from secrets_hunter.models import DetectionMethod, Disposition
+from secrets_hunter.reporters.console_reporter import ConsoleReporter, EvidenceSection
+from secrets_hunter.reporters.finding_presentation import present_findings
+from secrets_hunter.reporters.finding_selection import select_for_reporting
+from secrets_hunter.reporters.finding_view import FindingView
+
+
+STRIPE_PREFIXES = ("sk_live_", "pk_live_", "price_")
+
+
+@dataclass(frozen=True)
+class FileExample:
+    filename: str
+    source: str
+    command: str
+    views: list[FindingView]
+    blocks: list[str]
+
+    def fields(self, label: str) -> dict[str, str]:
+        return {
+            f"{label}_filename": self.filename,
+            f"{label}_source": self.source.rstrip("\n"),
+            f"{label}_command": self.command,
+        }
+
+    def in_source_order(self) -> list[tuple[FindingView, str]]:
+        # Pair console blocks with API findings before changing the confidence order.
+        return sorted(zip(self.views, self.blocks, strict=True), key=lambda pair: pair[0].location.line)
+
+
+def scan_views(scanner, source) -> list[FindingView]:
+    result = scanner.scan(source)
+    if not result.complete:
+        raise ValueError(f"Incomplete scan of {source}")
+    selected = select_for_reporting(result.findings, DEFAULT_FINDING_SELECTION_OPTIONS)
+    if len(selected) != len(result.findings):
+        raise ValueError("Detection examples need all candidates, including rejected ones")
+    return present_findings(selected, DEFAULT_FINDING_PRESENTATION_OPTIONS)
+
+
+def excerpts(blocks: list[str]) -> str:
+    return "\n\n".join(evidence_excerpt(block, EvidenceSection.FACTS) for block in blocks)
+
+
+def provider_source(google_key, opaque):
+    names = (
+        f'github_api_key = "{google_key}"\n'
+        f'github_api_key = "{opaque}"\n'
+        f'github_key = "{opaque}"\n'
+    )
+    suffix = opaque[:24]
+    stripe = "".join(f'api_key = "{prefix}{suffix}"\n' for prefix in STRIPE_PREFIXES)
+    return names + "\n" + stripe
+
+
+def evidence(view: FindingView):
+    return {c.concept_id: c.strength for c in view.semantic_analysis.concepts if c.origin == "evidence"}
+
+
+class DetectionExamples:
+    def __init__(self, root: Path, cli: Cli, runtime: ApplicationRuntime, cases):
+        from benchmark.fixtures import benchmark_entry
+
+        self.root = root
+        self.cli = cli
+        self.scanner = SecretsHunter(runtime)
+        self.value_analyzer = ValueAnalyzer(runtime.value_classifier)
+        self.catalog = runtime.semantics.catalog
+        self.benchmark_entry = partial(benchmark_entry, cases)
+
+        self.context = self.scan_fixture(DETECTION_CONFIG)
+        self.context_items = list(assignments(self.context.source, self.context.views))
+        self.opaque = common_value(self.context_items)
+        self._validate_context()
+
+        # Both articles use the Google key. Only Detection Methods scans values.py.
+        self.values_source = VALUES.read_text(encoding="utf-8")
+        _, google_key, _ = list(assignments(self.values_source))[-1]
+        self.providers = self.scan_file("providers.py", provider_source(google_key, self.opaque))
+        if any(view is None for _, _, view in assignments(self.providers.source, self.providers.views)):
+            raise ValueError("Expected one finding per assignment in providers.py")
+        self.conflict, self.github_api_key, self.github_key, *self.stripe = self.providers.in_source_order()
+
+        self.jwt = self.scan_fixture(TOKENS)
+        jwt, = self.jwt.views
+        if jwt.kind != JWT_TOKEN_KIND or jwt.disposition != Disposition.REJECT:
+            raise ValueError("Expected a rejected JWT placeholder in tokens.py")
+
+    def _validate_context(self):
+        items = self.context_items
+        blocks = self.context.blocks
+        outcomes = [view.disposition if view else None for _, _, view in items]
+        if outcomes != [Disposition.REPORT, Disposition.REVIEW, Disposition.REJECT]:
+            raise ValueError("Expected config.py to produce Report, Review and Reject in source order")
+        if (any(view.detection_method != DetectionMethod.ENTROPY for _, _, view in items)
+                or len({finding_section(block, EvidenceSection.FACTS.header) for block in blocks}) != 1):
+            raise ValueError("The three config.py findings must share the same entropy evidence")
+
+    def shared_values(self) -> dict[str, str]:
+        return {
+            **self.context.fields("detection_context"),
+            **self.providers.fields("detection_providers"),
+            **self.jwt.fields("detection_jwt"),
+        }
+
+    def sample(self, filename: str, source: str) -> None:
+        path = self.root / filename
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(source, encoding="utf-8")
+
+    def capture(self, source, target):
+        args = self.cli.scan_args(source, target=target)
+        command = self.cli.command(args)
+        blocks = run_scan(self.root, args)
+        # The CLI prints only the winning decision. The API also retains the trace.
+        views = scan_views(self.scanner, FilesystemSource(self.root / target))
+        with redirect_stdout(StringIO()) as output:
+            ConsoleReporter.format_report(views)
+        if split_findings(output.getvalue()) != blocks:
+            raise ValueError(f"CLI and API findings differ for {command}")
+        return command, views, blocks
+
+    def scan_fixture(self, path: Path) -> FileExample:
+        return self.scan_file(path.name, path.read_text(encoding="utf-8"))
+
+    def scan_file(self, filename: str, source: str) -> FileExample:
+        self.sample(filename, source)
+        command, views, blocks = self.capture(filesystem.FILE_SOURCE, filename)
+        return FileExample(filename, source, command, views, blocks)

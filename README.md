@@ -1,155 +1,110 @@
 # Secrets Hunter
 
-[![PyPI](badges/pypi.svg)](https://pypi.org/project/secrets-hunter/)
-[![Python](badges/python.svg)](https://python.org/)
+[![PyPI](https://raw.githubusercontent.com/FVLCN/secrets-hunter/main/badges/pypi.svg)](https://pypi.org/project/secrets-hunter/)
+[![Python](https://raw.githubusercontent.com/FVLCN/secrets-hunter/main/badges/python.svg)](https://python.org/)
 
-**Secrets Hunter** is a lightweight, fully autonomous, and dependency-free scanner that detects secrets across filesystems, git history, and exposed domain paths.
+**Secrets Hunter** is a context-aware, language-agnostic secrets scanner with no third-party Python dependencies. It scans local files and directories, searches Git history for secrets introduced in commits, and checks commonly exposed paths on a domain for leaked credentials.
 
-It is language agnostic and works on text content rather than language-specific syntax, which makes it suitable for finding secrets in mixed repositories, configuration files, scripts, and infrastructure code.
+## Context Matters
 
-> [!WARNING]
-> Secrets Hunter is intended for defensive security work. Do not use it to scan third-party systems, domains, repositories, or infrastructure without permission.
+A session token and a Git commit hash can both look like 40 random hexadecimal characters. In a pull request, one may be a leaked credential while the other tells you which revision produced a build.
 
-Scans do not require external dependencies to run, though git must be installed to scan git history. You can run scans from the command line, wire them into git hooks for local development, or automate them in CI to act as a security gate.
-
-## Save Time With Smarter Secret Detection
-
-Secrets Hunter is built around a simple principle: only surface findings that are actually worth reviewing.
-
-Consider these two lines:
-
-```text
-api_token = "79ffdc174191ed0f2d01d465c10c80c8c9542cb9"
-hash = "79ffdc174191ed0f2d01d465c10c80c8c9542cb9"
-```
-
-The first line looks extremely suspicious: it is a high-entropy hex string assigned to the `api_token` variable, whose name suggests the value is a secret. And most likely, it is. The second line is just a random hash, so it is not even worth considering.
-
-However, in this line:
-
-```text
-api_token = "123abc456def"
-```
-
-even though the variable name suggests it is a secret, the assigned value suggests that it is not. Despite having high hex entropy, this is a placeholder or fake secret, not something worth attention. Therefore, it should not be reported as an actionable finding.
-
-Secrets are detected using a combined **regex** and **entropy** approach, though the list of built-in regex patterns is intentionally kept short for three reasons:
-
-- The number of existing secret formats is huge, so large regex catalogs can slow down scans and become hard to maintain.
-- Secret formats often overlap, so the provider cannot always be identified reliably.
-- Most such secrets are high-entropy strings anyway.
-
-There are a few exceptions to this, such as PEM keys, database connection strings, secrets with unusual character sets, or low-entropy secrets. This is where regex patterns come in handy.
-
-A good example is an AWS access key ID, which has a recognizable `AKIA...` shape but may fall below the entropy threshold:
-
-```text
-aws_access_key_id = "AKIA9Z4X7Q2M8V6N3P1L"
-```
-
-In this case, entropy alone may not be enough, so Secrets Hunter uses a regex pattern to catch the fixed `AKIA...` format.
-
-Regex matches still go through the same context and rejection checks. For example:
-
-```text
-aws_access_key_id = "AKIAIOSFODNN7EXAMPLE"
-```
-
-matches the AWS access key ID shape, but is rejected because it contains a known example placeholder. It is not treated as an actionable finding.
-
-For a deeper explanation of how regex patterns, entropy checks, assignment context, rejection rules, and scan modes work together, see the [Scan Modes](https://docs.fvlcn.dev/secrets-hunter/scan-modes/) and [Detection Process](https://docs.fvlcn.dev/secrets-hunter/detection-process/) docs.
+Secrets Hunter uses surrounding context to evaluate whether a value is likely to be a secret. It looks at the value’s format, the variable name, the file path, and nearby text. Each finding shows the evidence behind the scanner’s decision to report it, flag it for review, or reject it.
 
 ## Installation
 
-> Requires Python 3.11 or newer.
+> PyPI and source installations require Python 3.12 or newer. Git history scans also require Git. The Docker image includes both.
 
 Secrets Hunter can be installed via PyPI, from source, or using Docker. For a quick start, install directly from PyPI:
 
 ```bash
-pip install secrets-hunter
+python3 -m pip install secrets-hunter
 ```
 
 For installation from source or Docker, see the [Installation docs](https://docs.fvlcn.dev/secrets-hunter/installation/).
 
 ## Quick Start
 
-Use `secrets-hunter` with a local target for filesystem scans, `--git-revset` for git history, or `--domain` for exposed domain paths.
+Save these lines as `config.py`. The value is identical, only the variable name changes.
 
-Scan the current directory:
-
-```bash
-secrets-hunter .
+```python
+SESSION_TOKEN = "1e422cbe8fbdb45891dfef80210ef623dc787bad"
+BUILD_COMMIT_SHA = "1e422cbe8fbdb45891dfef80210ef623dc787bad"
 ```
 
-Scan a specific file:
+Scan the file:
 
 ```bash
-secrets-hunter path/to/file.py
+secrets-hunter scan --source file --target config.py
 ```
 
-Scan git history using a git revision expression:
+**Findings**
 
-```bash
-secrets-hunter . --git-revset main..HEAD
+Compare the `Decision` lines and the evidence under `Matched`. Secrets Hunter shows rejected findings by default so you can inspect its reasoning.
+
+```text
+[1] Hardcoded SESSION TOKEN at config.py:1
+    Value:      ***MASKED***
+    Confidence: 85% [HIGH]
+    Name:       SESSION_TOKEN
+    Context:    ***MASKED***
+    Decision:   Report — credential evidence with hash-shaped value
+    Facts:
+      Hash-shaped value (SHA1 shape)
+      High entropy in value (3.80 bits/char >= 3.00 hex threshold)
+    Matched:
+      auth_system_target [strong]
+          Name: session
+      token_credential [strong]
+          Name: session_token, token
+    Model signals (Beta):
+      Product service target [▇▇········] 22%
+----------------------------------------------------------------------------------------
+[2] Hardcoded BUILD COMMIT SHA at config.py:2
+    Value:      ***MASKED***
+    Confidence: 5% [INFO]
+    Name:       BUILD_COMMIT_SHA
+    Context:    ***MASKED***
+    Decision:   Reject — non-secret artifact evidence
+    Facts:
+      Hash-shaped value (SHA1 shape)
+      High entropy in value (3.80 bits/char >= 3.00 hex threshold)
+    Matched:
+      hash_artifact [strong]
+          Name: sha
+      version_or_reference_artifact [strong]
+          Name: build, commit
+    Model signals (Beta):
+      Test fixture [▇▇▇▇▇▇····] 61%
 ```
 
-Scan commonly exposed domain paths:
+Matched values and surrounding source are masked by default.
 
-```bash
-secrets-hunter --domain example.com
-```
+## Scan your project
 
-Findings are masked by default. To reveal them, use `--reveal-findings`:
+Secrets Hunter scans the current directory by default. For repository-wide Git history scans, run the command from the repository root.
 
-```bash
-secrets-hunter . --reveal-findings
-```
+| Task | Command |
+|---|---|
+| Scan the current directory | `secrets-hunter scan` |
+| Scan a file | `secrets-hunter scan --source file --target config.py` |
+| Scan a directory | `secrets-hunter scan --source directory --target src` |
+| Scan added lines in non-merge commits on your branch since it diverged from `main` | `secrets-hunter scan --source git --revset main..HEAD` |
+| Check a domain you control | `secrets-hunter scan --source domain --target https://example.test` |
+| Reveal matched values, surrounding context and sensitive evidence | `secrets-hunter scan --reveal-findings` |
+| Save a JSON report | `secrets-hunter scan --json results.json` |
+| Save a SARIF report | `secrets-hunter scan --sarif results.sarif` |
+| Fail CI on non-rejected findings with confidence of 75 or higher | `secrets-hunter scan --min-confidence 75 --fail-on-findings` |
 
-Export results to JSON or SARIF:
+## Learn More
 
-```bash
-secrets-hunter . --json results.json
-secrets-hunter . --sarif results.sarif
-```
-
-Fail with exit code `2` when actionable findings are present:
-
-```bash
-secrets-hunter . --min-confidence 75 --fail-on-findings
-```
-
-See the [Usage and Examples docs](https://docs.fvlcn.dev/secrets-hunter/usage-and-examples/) for all flags and more examples.
-
-## Configuration
-
-Secrets Hunter ships with built-in packaged defaults. You can display them using the CLI:
-
-```bash
-secrets-hunter showconfig
-```
-
-The detection behavior described above is configurable. Secret patterns, secret keywords, false-positive rules, and ignore rules can be adjusted with TOML configuration overlays.
-
-Example team baseline overlay:
-
-```bash
-secrets-hunter . --config team.toml
-```
-
-Multiple overlays are applied **in the order provided**:
-
-```bash
-secrets-hunter . --config ci.toml --config local.toml
-```
-
-A full description and usage examples are available in [Configuration docs](https://docs.fvlcn.dev/secrets-hunter/config/).
+- [Read the documentation](https://docs.fvlcn.dev/secrets-hunter/)
+- [Explore the interactive benchmark](https://fvlcn.dev/secrets-hunter/benchmark/)
 
 ## License
 
 Secrets Hunter is released under the MIT License, meaning you are free to use, modify, and distribute it for both personal and commercial purposes.
 
-## Acknowledgments
+## Acknowledgment
 
 This project was made possible by [whitespots.io](https://whitespots.io).
-
-Special thanks to [@Shandriuk](https://github.com/Shandriuk) for implementing the end-to-end functional testing suite.
