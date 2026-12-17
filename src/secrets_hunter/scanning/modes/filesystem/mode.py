@@ -24,7 +24,9 @@ def create_filesystem_scanner(
         context.session,
         FilesystemCollector(
             context.path_filter,
-            context.content_validator
+            context.content_validator,
+            max_workers=context.session.options.max_workers,
+            cancellation=context.session.control.cancellation
         ),
         FileReader(context.source_text_reader),
         str(source.target)
