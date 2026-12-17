@@ -216,7 +216,7 @@ class DomainClient:
         if self.cancellation.cancelled:
             return SourceCancelled()
 
-        if error.code == 404:
+        if error.code in (401, 403, 404, 405, 410):
             return SourceMissing()
 
         return SourceReadFailure(http_status_message(error.code))
